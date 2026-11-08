@@ -1,0 +1,123 @@
+defmodule Tymeslot.Brands.ConfigTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :bookings
+
+  alias Tymeslot.Brands.Brand
+  alias Tymeslot.Brands.Config
+
+  @canonical "meet.example.com"
+
+  defp brand(overrides \\ %{}) do
+    Map.merge(
+      %{
+        "key" => "acme",
+        "name" => "Acme Coaching",
+        "host" => "book.acme.example",
+        "booking_page_id" => 12,
+        "from_name" => "Acme Coaching",
+        "from_email" => "bookings@acme.example"
+      },
+      overrides
+    )
+  end
+
+  defp json(brands), do: Jason.encode!(%{"brands" => brands})
+
+  test "no configuration is no brands" do
+    assert Config.parse(nil, @canonical) == {:ok, []}
+    assert Config.parse("", @canonical) == {:ok, []}
+    assert Config.parse("  \n", @canonical) == {:ok, []}
+  end
+
+  test "reads brands, with the hostname and address lowercased" do
+    assert {:ok, [%Brand{} = brand]} =
+             Config.parse(
+               json([
+                 brand(%{"host" => "Book.ACME.example.", "from_email" => "Bookings@Acme.Example"})
+               ]),
+               @canonical
+             )
+
+    assert brand.key == "acme"
+    assert brand.host == "book.acme.example"
+    assert brand.booking_page_id == 12
+    assert brand.from_email == "bookings@acme.example"
+    assert Brand.origin(brand) == "https://book.acme.example"
+  end
+
+  test "refuses a missing or unknown field" do
+    assert {:error, "brand 1: missing from_email"} =
+             Config.parse(json([Map.delete(brand(), "from_email")]), @canonical)
+
+    assert {:error, "brand 1: unknown fields hostname"} =
+             Config.parse(json([brand(%{"hostname" => "x.example"})]), @canonical)
+
+    assert {:error, "unknown top-level fields extra"} =
+             Config.parse(Jason.encode!(%{"brands" => [], "extra" => 1}), @canonical)
+  end
+
+  test "refuses a hostname that is no plain hostname" do
+    for host <- [
+          "https://book.acme.example",
+          "book.acme.example:8443",
+          "book.acme.example/path",
+          "localhost",
+          "10.0.0.1",
+          "-bad.example"
+        ] do
+      assert {:error, "brand 1: host" <> _rest} =
+               Config.parse(json([brand(%{"host" => host})]), @canonical),
+             "accepted #{inspect(host)}"
+    end
+  end
+
+  test "refuses bad keys, pages, names and addresses" do
+    assert {:error, "brand 1: key" <> _rest} =
+             Config.parse(json([brand(%{"key" => "Acme"})]), @canonical)
+
+    assert {:error, "brand 1: key" <> _rest} =
+             Config.parse(json([brand(%{"key" => "-acme"})]), @canonical)
+
+    assert {:error, "brand 1: booking_page_id" <> _rest} =
+             Config.parse(json([brand(%{"booking_page_id" => "12"})]), @canonical)
+
+    assert {:error, "brand 1: from_name" <> _rest} =
+             Config.parse(
+               json([brand(%{"from_name" => "Acme\r\nBcc: x@example.com"})]),
+               @canonical
+             )
+
+    assert {:error, "brand 1: from_email" <> _rest} =
+             Config.parse(json([brand(%{"from_email" => "Acme <a@acme.example>"})]), @canonical)
+  end
+
+  test "keys, hostnames and pages are each one brand's" do
+    other = %{"key" => "beta", "host" => "book.beta.example", "booking_page_id" => 13}
+
+    assert {:ok, [_acme, _beta]} = Config.parse(json([brand(), brand(other)]), @canonical)
+
+    assert {:error, "key \"acme\"" <> _rest} =
+             Config.parse(json([brand(), brand(Map.delete(other, "key"))]), @canonical)
+
+    assert {:error, "host \"book.acme.example\"" <> _rest} =
+             Config.parse(json([brand(), brand(Map.delete(other, "host"))]), @canonical)
+
+    assert {:error, "booking_page_id 12" <> _rest} =
+             Config.parse(
+               json([brand(), brand(Map.delete(other, "booking_page_id"))]),
+               @canonical
+             )
+  end
+
+  test "no brand may take the canonical host" do
+    assert {:error, "brand acme uses the canonical host meet.example.com"} =
+             Config.parse(json([brand(%{"host" => "Meet.Example.com"})]), @canonical)
+  end
+
+  test "load!/2 raises on an invalid configuration, naming the problem" do
+    assert_raise ArgumentError, ~r/invalid branded domain configuration: not JSON/, fn ->
+      Config.load!("{", @canonical)
+    end
+  end
+end

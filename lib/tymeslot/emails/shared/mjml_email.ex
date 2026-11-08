@@ -21,7 +21,9 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
   import Swoosh.Email
 
   alias Swoosh.Attachment
+  alias Tymeslot.Brands.Brand
   alias Tymeslot.Emails.Branding
+  alias Tymeslot.Emails.Sender
   alias Tymeslot.Emails.Shared.{AvatarHelper, Frame, Sanitise, Stage, Styles, Urls}
   alias Tymeslot.Emails.Shared.Styles.{CSS, Tokens}
   alias Tymeslot.Mailer
@@ -177,20 +179,26 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
     end
   end
 
-  @doc "Returns the configured from-email."
-  @spec fetch_from_email() :: String.t()
-  def fetch_from_email, do: get_config_email_setting(:from_email)
-
-  @doc "Returns the configured from-name."
-  @spec fetch_from_name() :: String.t()
-  def fetch_from_name, do: get_config_email_setting(:from_name)
-
-  defp get_config_email_setting(key) do
-    case Application.get_env(:tymeslot, :email) do
-      config when is_list(config) -> config[key]
-      _other -> nil
+  # Where the header logo leads: the brand's host for a branded booking's
+  # mail, whose copy names the brand, else the instance. The footer's
+  # wordmark is the software's credit and always links to the instance.
+  defp brand_home_url do
+    case Sender.current_brand() do
+      %Brand{} = brand -> Brand.origin(brand)
+      nil -> Urls.get_app_url()
     end
   end
+
+  @doc """
+  The sending address: the instance's configured one, or the brand's while
+  a branded booking's mail is sent (`Tymeslot.Emails.Sender`).
+  """
+  @spec fetch_from_email() :: String.t()
+  def fetch_from_email, do: Sender.current().email
+
+  @doc "The sender's name, as `fetch_from_email/0` chooses the sender."
+  @spec fetch_from_name() :: String.t()
+  def fetch_from_name, do: Sender.current().name
 
   @doc """
   Renders the full MJML document for a transactional email.
@@ -249,7 +257,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
         <mj-image
           src="cid:#{@logo_cid}"
           alt="#{Sanitise.sanitize_for_email(Branding.brand_name())}"
-          href="#{Urls.get_app_url()}"
+          href="#{brand_home_url()}"
           width="150px"
           align="center"
           padding="0"

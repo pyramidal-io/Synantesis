@@ -22,8 +22,10 @@ defmodule Tymeslot.Workers.EmailWorker do
     # Higher priority (0-3, lower number = higher priority)
     priority: 1
 
+  alias Tymeslot.Brands.Delivery, as: BrandDelivery
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.Emails.EmailActions
+  alias Tymeslot.Emails.Sender
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Shared.ReauthHandling
@@ -187,7 +189,19 @@ defmodule Tymeslot.Workers.EmailWorker do
     {:error, "Unexpected result: " <> formatted}
   end
 
+  # A booking's mail goes out under the sender of the brand it was made
+  # under, bound for the whole run (the run's task and the adapter's carry
+  # it, `Tymeslot.Infrastructure.Tasks`). A brand that cannot send holds the
+  # job (`BrandDelivery.hold/3`) rather than send it under the instance's
+  # identity.
   defp execute_email_job_with_timeout(action, args, job) do
+    case BrandDelivery.sender_for_job(action, args) do
+      {:ok, sender} -> Sender.with_sender(sender, fn -> run_email_job(action, args, job) end)
+      {:error, reason} -> BrandDelivery.hold(reason, job, action)
+    end
+  end
+
+  defp run_email_job(action, args, job) do
     timeout_ms = email_timeout_ms()
     policy = ambiguous_timeout_policy(job)
 

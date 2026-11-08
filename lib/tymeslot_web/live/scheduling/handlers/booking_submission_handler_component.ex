@@ -44,6 +44,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.InputProcessor
+  alias TymeslotWeb.BrandScope
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.BookingConfig
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
@@ -416,6 +417,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       organizer_user_id: socket.assigns.organizer_user_id,
       meeting_type_id: get_meeting_type_id(socket),
       booking_page_id: BookingPages.page_id(socket.assigns[:organizer_profile]),
+      # The brand of the host this page was served on, resolved server-side
+      # from the socket's own host (`TymeslotWeb.Hooks.BrandHook`).
+      brand_key: BrandScope.brand_key(socket),
       requires_approval: Approval.required?(socket.assigns[:meeting_type]),
       attendee_locale:
         socket.assigns[:locale] || Application.get_env(:tymeslot, :locales)[:default] || "en",

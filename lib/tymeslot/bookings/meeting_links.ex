@@ -24,8 +24,14 @@ defmodule Tymeslot.Bookings.MeetingLinks do
 
   A host without a username gets the uid-only form (`/meeting/:uid/cancel`),
   which the router resolves to the host's current page once they have one.
+
+  The booker's links (reschedule, cancel, RSVP) are on the origin of the
+  brand the booking was made under (`Tymeslot.Brands.origin_for/1`), the
+  canonical one for an unbranded booking. The organiser's links stay on the
+  canonical host, where the dashboard is.
   """
 
+  alias Tymeslot.Brands
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Profiles.ProfileQueries
@@ -78,7 +84,7 @@ defmodule Tymeslot.Bookings.MeetingLinks do
     meeting
     |> Map.get(:organizer_user_id)
     |> username_fn.()
-    |> build(uid)
+    |> build(uid, Brands.origin_for(meeting))
     |> Map.put(:view_url, view_url(meeting))
   end
 
@@ -105,17 +111,19 @@ defmodule Tymeslot.Bookings.MeetingLinks do
   Used at booking time to fill the stored columns, and by `for_meeting/1`.
   The booking has no id yet at that point, so its `view_url` is the
   organiser's meetings list; `for_meeting/1` narrows it to the booking.
+  `origin` is where the booker's links point: the booking's brand's, or by
+  default the canonical one.
   """
-  @spec build(String.t() | nil, String.t()) :: %{
+  @spec build(String.t() | nil, String.t(), String.t()) :: %{
           view_url: String.t(),
           reschedule_url: String.t(),
           cancel_url: String.t()
         }
-  def build(username, uid) when is_binary(uid) do
+  def build(username, uid, origin \\ UrlBuilder.base_url()) when is_binary(uid) do
     %{
       view_url: meetings_list_url(),
-      reschedule_url: url(username, uid, :reschedule),
-      cancel_url: url(username, uid, :cancel)
+      reschedule_url: origin <> path(username, uid, :reschedule),
+      cancel_url: origin <> path(username, uid, :cancel)
     }
   end
 
@@ -151,8 +159,6 @@ defmodule Tymeslot.Bookings.MeetingLinks do
     end
   end
 
-  defp url(username, uid, action), do: UrlBuilder.base_url() <> path(username, uid, action)
-
   defp path(username, uid, action) when is_binary(username) and username != "",
     do: "/#{username}/meeting/#{uid}#{Map.fetch!(@suffixes, action)}"
 
@@ -168,13 +174,18 @@ defmodule Tymeslot.Bookings.MeetingLinks do
   end
 
   @doc """
-  Builds the public accept/decline RSVP URLs for a guest's token.
+  Builds the public accept/decline RSVP URLs for a guest's token, on
+  `origin`: the origin of the booking's brand (`Tymeslot.Brands.origin_for/1`),
+  by default the canonical one.
   """
-  @spec guest_rsvp_urls(String.t()) :: %{accept_url: String.t(), decline_url: String.t()}
-  def guest_rsvp_urls(token) when is_binary(token) do
+  @spec guest_rsvp_urls(String.t(), String.t()) :: %{
+          accept_url: String.t(),
+          decline_url: String.t()
+        }
+  def guest_rsvp_urls(token, origin \\ UrlBuilder.base_url()) when is_binary(token) do
     %{
-      accept_url: UrlBuilder.base_url() <> "/guest/#{token}/accept",
-      decline_url: UrlBuilder.base_url() <> "/guest/#{token}/decline"
+      accept_url: origin <> "/guest/#{token}/accept",
+      decline_url: origin <> "/guest/#{token}/decline"
     }
   end
 

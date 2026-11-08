@@ -38,6 +38,7 @@ defmodule Tymeslot.Meetings.GroupScheduling do
   """
 
   alias Ecto.Changeset
+  alias Tymeslot.Brands
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingConflictQueries
@@ -179,7 +180,12 @@ defmodule Tymeslot.Meetings.GroupScheduling do
               )
 
             %Meeting{} = meeting ->
-              join_meeting(meeting, seat_request, seats_requested)
+              join_meeting(
+                meeting,
+                seat_request,
+                seats_requested,
+                Map.get(meeting_attrs, :brand_key)
+              )
           end
 
         run_on_booked(booking, hooks.on_booked)
@@ -224,14 +230,35 @@ defmodule Tymeslot.Meetings.GroupScheduling do
   # type keeps a group meeting's capacity in step with its limit. A planned
   # session's registration close is re-read here, on the locked row, for the
   # same reason the seats are: the caller's pre-check read it unlocked.
-  defp join_meeting(meeting, seat_request, seats_requested) do
+  defp join_meeting(meeting, seat_request, seats_requested, brand_key) do
     if joinable?(meeting, seats_requested) and registration_open?(meeting) do
+      # With branded domains off, brands decide nothing, as before them.
+      meeting =
+        if Brands.enabled?(), do: settle_brand_or_rollback(meeting, brand_key), else: meeting
+
       participant = insert_participant_or_rollback(meeting, seat_request)
       %{meeting: meeting, participant: participant, created_meeting?: false}
     else
       Repo.rollback(:slot_full)
     end
   end
+
+  # A session's participants share its meeting, and the meeting has one
+  # brand (`Tymeslot.Brands`): its mail and links speak for that brand to
+  # everyone seated. A seat booked under another brand is refused. The one
+  # exception is a planned session nobody has joined yet, which its host
+  # created under no brand: the first booker's brand becomes the session's.
+  defp settle_brand_or_rollback(%Meeting{brand_key: brand_key} = meeting, brand_key), do: meeting
+
+  defp settle_brand_or_rollback(%Meeting{planned: true, brand_key: nil} = session, brand_key)
+       when is_binary(brand_key) do
+    if Seats.seats_left(session, session.capacity) == session.capacity,
+      do: GroupMeetingQueries.put_brand_key!(session, brand_key),
+      else: Repo.rollback(:slot_held_by_other_brand)
+  end
+
+  defp settle_brand_or_rollback(_meeting, _brand_key),
+    do: Repo.rollback(:slot_held_by_other_brand)
 
   defp registration_open?(%Meeting{planned: true} = session), do: PlannedSessions.open?(session)
   defp registration_open?(%Meeting{}), do: true

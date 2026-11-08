@@ -10,6 +10,9 @@ defmodule Tymeslot.Bookings.Create do
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.BookingPages
 
+  alias Tymeslot.Brands
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
+
   alias Tymeslot.Bookings.{
     Activation,
     BuildParams,
@@ -167,7 +170,10 @@ defmodule Tymeslot.Bookings.Create do
         referrer_host: Map.get(meeting_params, :referrer_host),
         tracking_params: Map.get(meeting_params, :tracking_params, %{}),
         visitor_hash: Map.get(meeting_params, :visitor_hash),
-        booking_page_id: BookingPages.existing_id(Map.get(meeting_params, :booking_page_id))
+        booking_page_id: BookingPages.existing_id(Map.get(meeting_params, :booking_page_id)),
+        # Set by the booking page from the host the request reached, never
+        # from anything the booker sent (`TymeslotWeb.Hooks.BrandHook`).
+        brand_key: Map.get(meeting_params, :brand_key)
       }
 
       # Read once, here, so the booking-limit pre-check and the calendar
@@ -213,6 +219,7 @@ defmodule Tymeslot.Bookings.Create do
         # Meeting type active check
         with :ok <- validate_host_accepting(user_id),
              :ok <- validate_meeting_type_active(booking_data),
+             :ok <- validate_brand(booking_data),
              :ok <- CreateGroup.ensure_taking_seats(booking_data),
              :ok <- validate_payments_available(booking_data, user_id) do
           validate_time(booking_data, user_id)
@@ -269,6 +276,34 @@ defmodule Tymeslot.Bookings.Create do
     do: {:error, :meeting_type_inactive}
 
   defp validate_meeting_type_active(%{meeting_type: nil}), do: {:error, :meeting_type_not_found}
+
+  # A booking under a brand is a booking of that brand's page, while the
+  # brand still shows it; and a group type only while the brand's page is
+  # the one place offering it (`Brands.group_type_bookable?/2`), since a
+  # session's participants share one meeting and its one brand. The other
+  # way round, a page a brand serves from its verified host is booked there
+  # alone: booked unbranded on the canonical host, it would send the brand's
+  # customer the instance's mail and start group sessions under no brand.
+  defp validate_brand(%{brand_key: nil} = booking_data) do
+    if Brands.served_by_brand?(Map.get(booking_data, :booking_page_id)),
+      do: {:error, :brand_page_mismatch},
+      else: :ok
+  end
+
+  defp validate_brand(%{brand_key: key} = booking_data) when is_binary(key) do
+    meeting_type = Map.get(booking_data, :meeting_type)
+
+    case Brands.get(key) do
+      %{booking_page_id: page_id} = brand when page_id == booking_data.booking_page_id ->
+        if MeetingTypeSchema.group?(meeting_type) and
+             not Brands.group_type_bookable?(brand, meeting_type),
+           do: {:error, :group_type_shared_across_brands},
+           else: :ok
+
+      _gone_or_changed ->
+        {:error, :brand_page_mismatch}
+    end
+  end
 
   # A direct load of `/:username/:slug/book` performs no step transition, so
   # none of the booking page's own guards on the offered slots ever run for

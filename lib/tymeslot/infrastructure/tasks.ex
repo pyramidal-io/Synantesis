@@ -7,8 +7,9 @@ defmodule Tymeslot.Infrastructure.Tasks do
   ties them to the request or job that started it, and a crash in it is
   recorded with no user, request or job attached. Each function here mirrors
   the `Task` or `Task.Supervisor` function of the same name, capturing the
-  caller's context with `ErrorTracking.capture_context/0`, and its Gettext
-  locale, and restoring both in the task before the task's function runs.
+  caller's context with `ErrorTracking.capture_context/0`, its Gettext
+  locale and its bound mail sender (`Tymeslot.Emails.Sender`), and restoring
+  them in the task before the task's function runs.
 
   Every task in the application is spawned through this module;
   `CredoChecks.TaskSpawnBoundary` flags a direct `Task` or `Task.Supervisor`
@@ -22,6 +23,7 @@ defmodule Tymeslot.Infrastructure.Tasks do
   recompilation to the error tracking code.
   """
 
+  alias Tymeslot.Emails.Sender
   alias Tymeslot.Infrastructure.ErrorTracking
 
   @doc "`Task.async/1`, carrying the caller's context."
@@ -99,10 +101,15 @@ defmodule Tymeslot.Infrastructure.Tasks do
     end
   end
 
-  defp capture, do: {ErrorTracking.capture_context(), Gettext.get_locale(TymeslotWeb.Gettext)}
+  # The mail sender bound for a booking's delivery (`Tymeslot.Emails.Sender`)
+  # is process state as well: the adapter task a send runs in must send
+  # under the identity the caller chose.
+  defp capture,
+    do: {ErrorTracking.capture_context(), Gettext.get_locale(TymeslotWeb.Gettext), Sender.bound()}
 
-  defp restore({error_context, locale}) do
+  defp restore({error_context, locale, sender}) do
     ErrorTracking.restore_context(error_context)
     Gettext.put_locale(TymeslotWeb.Gettext, locale)
+    Sender.restore(sender)
   end
 end

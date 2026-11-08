@@ -26,6 +26,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
   import Swoosh.Email
 
   alias Tymeslot.Bookings.BookingTitle
+  alias Tymeslot.Brands
 
   alias Tymeslot.Emails.RecipientLocale
 
@@ -39,8 +40,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
     TemplateHelper,
     Text,
     TextBodyHelper,
-    TimezoneHelper,
-    Urls
+    TimezoneHelper
   }
 
   alias Tymeslot.Emails.Shared.BookingRequestLocation
@@ -74,7 +74,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
 
       #{reason_block({variant, kind}, meeting)}
 
-      #{Buttons.action_button(:confirmed, dgettext("emails_booking_requests", "Pick another time"), Urls.get_app_url(), full_width: true)}
+      #{Buttons.action_button(:confirmed, dgettext("emails_booking_requests", "Pick another time"), Brands.origin_for(meeting), full_width: true)}
 
       #{Text.system_footer_note(dgettext("emails_booking_requests", "This time slot is available for booking again."))}
       """
@@ -272,7 +272,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
     #{text_reason(outcome, meeting)}
     #{dgettext("emails_booking_requests", "This time slot is available for booking again.")}
 
-    #{dgettext("emails_booking_requests", "Pick another time:")} #{Urls.get_app_url()}
+    #{dgettext("emails_booking_requests", "Pick another time:")} #{Brands.origin_for(meeting)}
     """
   end
 

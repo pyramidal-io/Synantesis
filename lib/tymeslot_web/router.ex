@@ -453,6 +453,7 @@ defmodule TymeslotWeb.Router do
     live_session :meeting_management,
       session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
       on_mount: [
+        TymeslotWeb.Hooks.BrandHook,
         TymeslotWeb.Hooks.LocaleHook,
         TymeslotWeb.Hooks.ThemeHook,
         TymeslotWeb.Hooks.ClientInfoHook
@@ -487,6 +488,7 @@ defmodule TymeslotWeb.Router do
     live_session :payment_return,
       session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
       on_mount: [
+        TymeslotWeb.Hooks.BrandHook,
         TymeslotWeb.Hooks.LocaleHook,
         TymeslotWeb.Hooks.ClientInfoHook
       ] do
@@ -547,6 +549,9 @@ defmodule TymeslotWeb.Router do
     live_session :username_scheduling,
       session: {__MODULE__, :scheduling_session, []},
       on_mount: [
+        # First, so a page on a host this instance does not serve is refused
+        # before anything else reads it.
+        TymeslotWeb.Hooks.BrandHook,
         TymeslotWeb.Hooks.EmbedAuthHook,
         TymeslotWeb.Hooks.LocaleHook,
         TymeslotWeb.Hooks.ThemeHook,

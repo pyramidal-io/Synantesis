@@ -42,6 +42,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   require Logger
 
   alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Brands.Delivery, as: BrandDelivery
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -259,11 +260,17 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   the booking is off. Only a request a reschedule sent back into the gate had
   invited guests; `notify_cancelled/3` sends nothing for any other.
   """
-  @spec notify_released(map()) :: result()
+  @spec notify_released(map()) :: result() | {:error, {:brand_sender_unavailable, term()}}
   def notify_released(%{first_announced_at: nil}), do: :ok
 
-  def notify_released(meeting),
-    do: notify_cancelled(meeting, AppointmentBuilder.from_meeting(meeting))
+  # Sent from the host's action rather than an email job, so the booking's
+  # brand sender is bound here (`Tymeslot.Brands.Delivery`); a brand that
+  # cannot send sends nothing.
+  def notify_released(meeting) do
+    BrandDelivery.with_meeting_sender(meeting, fn ->
+      notify_cancelled(meeting, AppointmentBuilder.from_meeting(meeting))
+    end)
+  end
 
   # What the booker told the host and nobody else: their address, their
   # message, their contact details, and their answers to the booking form
@@ -296,7 +303,12 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   """
   @spec guest_details(map(), map()) :: map()
   def guest_details(appointment_details, guest) do
-    urls = MeetingLinks.guest_rsvp_urls(guest.rsvp_token)
+    # On the host of the booking's brand, as the booker's own links are.
+    urls =
+      case Map.get(appointment_details, :brand_origin) do
+        origin when is_binary(origin) -> MeetingLinks.guest_rsvp_urls(guest.rsvp_token, origin)
+        nil -> MeetingLinks.guest_rsvp_urls(guest.rsvp_token)
+      end
 
     appointment_details
     |> Map.drop(@booker_private_keys)

@@ -46,6 +46,9 @@ defmodule TymeslotWeb.Endpoint do
     ],
     longpoll: [
       connect_info: [
+        # The host the transport reached, which a branded booking page is
+        # held to (`TymeslotWeb.Hooks.BrandHook`), as over the websocket.
+        :uri,
         :peer_data,
         :x_headers,
         :user_agent,
@@ -59,6 +62,8 @@ defmodule TymeslotWeb.Endpoint do
   socket "/embed-live", Phoenix.LiveView.Socket,
     websocket: [
       connect_info: [
+        # The host the transport reached (`TymeslotWeb.Hooks.BrandHook`).
+        :uri,
         :peer_data,
         :x_headers,
         :user_agent
@@ -68,6 +73,7 @@ defmodule TymeslotWeb.Endpoint do
     ],
     longpoll: [
       connect_info: [
+        :uri,
         :peer_data,
         :x_headers,
         :user_agent
@@ -78,6 +84,11 @@ defmodule TymeslotWeb.Endpoint do
   if Application.compile_env(:tymeslot, :environment) == :test do
     plug Phoenix.Ecto.SQL.Sandbox
   end
+
+  # Branded booking domains: refuse a host this instance does not serve
+  # before anything answers it, and mark a brand's host with its brand. A
+  # no-op while no brand is configured. See `Tymeslot.Brands`.
+  plug TymeslotWeb.Plugs.BrandHost
 
   # Serve at "/" the static files from "priv/static" directory.
   #
@@ -280,6 +291,10 @@ defmodule TymeslotWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+
+  # On a brand's host, only the booking flow and its bookings' links; the
+  # rest is the canonical host's (`TymeslotWeb.BrandScope`).
+  plug TymeslotWeb.Plugs.BrandRoutes
 
   defp dynamic_router(conn, _opts) do
     router = Application.get_env(:tymeslot, :router, TymeslotWeb.Router)
