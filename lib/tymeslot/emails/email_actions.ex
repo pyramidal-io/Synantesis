@@ -30,6 +30,7 @@ defmodule Tymeslot.Emails.EmailActions do
   alias Tymeslot.Notifications.Email.GuestEmails
   alias Tymeslot.Notifications.Email.IntegrationEmails
   alias Tymeslot.Notifications.Email.MeetingEmails
+  alias Tymeslot.Notifications.Email.OnboardingEmails
   alias Tymeslot.Notifications.Email.PlannedSessionEmails
   alias Tymeslot.Notifications.Email.PollEmails
   alias Tymeslot.Notifications.Email.RescheduleEmails
@@ -118,6 +119,8 @@ defmodule Tymeslot.Emails.EmailActions do
       {["user_id", "verification_url_encrypted"], {AuthEmails, :handle_email_verification}},
     "send_password_reset" =>
       {["user_id", "reset_url_encrypted"], {AuthEmails, :handle_password_reset}},
+    "send_account_invitation" =>
+      {["user_id", "invitation_url_encrypted"], {AuthEmails, :handle_account_invitation}},
     "send_no_password_to_reset" => {["user_id"], {AuthEmails, :handle_no_password_to_reset}},
     "send_signup_attempt_notice" => {["user_id"], {AuthEmails, :handle_signup_attempt_notice}},
     "send_social_signup_confirmation" =>
@@ -132,6 +135,7 @@ defmodule Tymeslot.Emails.EmailActions do
       {["user_id", "new_email"], {AuthEmails, :handle_email_change_notification}},
     "send_email_change_confirmations" =>
       {["user_id", "old_email", "new_email"], {AuthEmails, :handle_email_change_confirmations}},
+    "send_booking_link_email" => {["user_id"], {OnboardingEmails, :handle_booking_link}},
     # Integrations
     "send_integration_unhealthy_notification" =>
       {["user_id", "integration_id", "integration_type"],

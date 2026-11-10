@@ -11,20 +11,10 @@ msgstr ""
 "Language: pl\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
 
-#: lib/tymeslot/emails/templates/email_change_notification.ex
-#, elixir-autogen, elixir-format
-msgid "A change was requested on your Synantesis account."
-msgstr "Zgłoszono zmianę na twoim koncie Synantesis."
-
 #: lib/tymeslot/emails/templates/password_reset.ex
 #, elixir-autogen, elixir-format
 msgid "A fresh password and you're back in."
 msgstr "Nowe hasło i wracasz do gry."
-
-#: lib/tymeslot/emails/templates/email_change_notification.ex
-#, elixir-autogen, elixir-format
-msgid "A request has been made to change the email address on your Synantesis account. We're letting you know so you can confirm it was you."
-msgstr "Na twoim koncie Synantesis zgłoszono zmianę adresu e-mail. Informujemy o tym, aby mieć pewność, że zgłoszenie pochodzi od ciebie."
 
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #, elixir-autogen, elixir-format
@@ -99,20 +89,10 @@ msgstr "Potwierdź e-mail i zacznij"
 msgid "Confirm Email & Get Started:"
 msgstr "Potwierdź e-mail i zacznij:"
 
-#: lib/tymeslot/emails/templates/email_change_verification.ex
-#, elixir-autogen, elixir-format
-msgid "Confirm the new email address on your Synantesis account."
-msgstr "Potwierdź nowy adres e-mail na koncie Synantesis."
-
 #: lib/tymeslot/emails/templates/social_signup_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm your email and your account is ready."
 msgstr "Potwierdź e-mail, a konto będzie gotowe."
-
-#: lib/tymeslot/emails/templates/social_signup_confirmation.ex
-#, elixir-autogen, elixir-format
-msgid "Confirm your email to finish signing up for Synantesis."
-msgstr "Potwierdź e-mail, aby dokończyć rejestrację w Synantesis."
 
 #: lib/tymeslot/emails/templates/email_change_verification.ex
 #, elixir-autogen, elixir-format
@@ -174,16 +154,6 @@ msgstr "Zgłoszono zmianę adresu e-mail na: %{new_email}"
 msgid "For security, a copy of this confirmation was sent to your previous email address."
 msgstr "Ze względów bezpieczeństwa kopia tego potwierdzenia trafiła na poprzedni adres e-mail."
 
-#: lib/tymeslot/emails/templates/email_verification.ex
-#, elixir-autogen, elixir-format
-msgid "For your security, this link expires in 24 hours. If you didn't sign up for Synantesis, no further action is needed."
-msgstr "Dla bezpieczeństwa ten link wygasa po 24 godzinach. Jeśli konto w Synantesis nie zostało założone przez ciebie, nic więcej nie musisz robić."
-
-#: lib/tymeslot/emails/templates/email_verification.ex
-#, elixir-autogen, elixir-format
-msgid "For your security, this link expires in 24 hours. If you didn't sign up for Synantesis, you can ignore this email."
-msgstr "Dla bezpieczeństwa ten link wygasa po 24 godzinach. Jeśli konto w Synantesis nie zostało założone przez ciebie, zignoruj tę wiadomość."
-
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Forgot your password? Reset it here."
@@ -218,11 +188,6 @@ msgstr "Jeśli prośba o zresetowanie hasła nie pochodzi od ciebie, zignoruj t�
 #, elixir-autogen, elixir-format
 msgid "If you didn't request this change, your account is still secure - you can simply delete this email."
 msgstr "Jeśli ta zmiana nie została zgłoszona przez ciebie, konto jest bezpieczne – możesz po prostu usunąć tę wiadomość."
-
-#: lib/tymeslot/emails/templates/password_reset.ex
-#, elixir-autogen, elixir-format
-msgid "Instructions to reset your Synantesis password."
-msgstr "Instrukcja resetowania hasła do Synantesis."
 
 #: lib/tymeslot/emails/templates/password_reset.ex
 #, elixir-autogen, elixir-format
@@ -350,37 +315,10 @@ msgstr "Ustaw nowe hasło"
 msgid "Set New Password:"
 msgstr "Ustaw nowe hasło:"
 
-#: lib/tymeslot/emails/templates/no_password_to_reset.ex
-#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
-#, elixir-autogen, elixir-format
-msgid "Sign In to Synantesis"
-msgstr "Zaloguj się do Synantesis"
-
-#: lib/tymeslot/emails/templates/no_password_to_reset.ex
-#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
-#, elixir-autogen, elixir-format
-msgid "Sign In to Synantesis:"
-msgstr "Zaloguj się do Synantesis:"
-
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Sign in instead of signing up."
 msgstr "Zamiast zakładać konto, zaloguj się."
-
-#: lib/tymeslot/emails/templates/no_password_to_reset.ex
-#, elixir-autogen, elixir-format
-msgid "Someone asked to reset the password for your Synantesis account, but your account signs in with %{provider}, so it has no password to reset. Use the button below and choose %{provider} to sign in."
-msgstr "Ktoś poprosił o zresetowanie hasła do twojego konta Synantesis, ale logujesz się na nie przez konto %{provider}, więc nie ma ono hasła do zresetowania. Kliknij przycisk poniżej i wybierz logowanie przez konto %{provider}."
-
-#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
-#, elixir-autogen, elixir-format
-msgid "Someone just tried to create a new Synantesis account with this email address, which already has an account. If it was you, sign in below, or reset your password if you can't remember it."
-msgstr "Ktoś właśnie próbował założyć nowe konto Synantesis z tym adresem e-mail, choć konto z tym adresem już istnieje. Jeśli to ty, zaloguj się poniżej albo zresetuj hasło, jeśli go nie pamiętasz."
-
-#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
-#, elixir-autogen, elixir-format
-msgid "Someone just tried to create a new Synantesis account with this email address, which already has an account. If it was you, sign in with %{provider} below."
-msgstr "Ktoś właśnie próbował założyć nowe konto Synantesis z tym adresem e-mail, choć konto z tym adresem już istnieje. Jeśli to ty, zaloguj się poniżej przez konto %{provider}."
 
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
@@ -418,11 +356,6 @@ msgstr "To potwierdzenie zmian na twoim koncie. W razie pytań skontaktuj się z
 #, elixir-autogen, elixir-format
 msgid "This is a security notification sent to protect your account. If you have concerns, please contact support immediately."
 msgstr "Wysyłamy to powiadomienie, aby chronić twoje konto. Jeśli masz jakiekolwiek wątpliwości, natychmiast skontaktuj się z pomocą techniczną."
-
-#: lib/tymeslot/emails/templates/social_signup_confirmation.ex
-#, elixir-autogen, elixir-format
-msgid "This link expires in 24 hours. If you didn't sign up for Synantesis, you can ignore this email and no account will be created."
-msgstr "Ten link wygasa po 24 godzinach. Jeśli rejestracja w Synantesis nie pochodzi od ciebie, zignoruj tę wiadomość – konto nie zostanie założone."
 
 #: lib/tymeslot/emails/templates/email_change_verification.ex
 #, elixir-autogen, elixir-format
@@ -490,21 +423,6 @@ msgstr "Informujemy o tym na wypadek, gdyby zmiana nie pochodziła od ciebie."
 msgid "Welcome"
 msgstr "Witamy"
 
-#: lib/tymeslot/emails/templates/email_verification.ex
-#, elixir-autogen, elixir-format
-msgid "Welcome to Synantesis"
-msgstr "Witaj w Synantesis"
-
-#: lib/tymeslot/emails/templates/email_verification.ex
-#, elixir-autogen, elixir-format
-msgid "Welcome to Synantesis - please verify your email."
-msgstr "Witamy w Synantesis – potwierdź adres e-mail."
-
-#: lib/tymeslot/emails/templates/email_verification.ex
-#, elixir-autogen, elixir-format
-msgid "Welcome to Synantesis!"
-msgstr "Witamy w Synantesis!"
-
 #: lib/tymeslot/emails/templates/email_change_notification.ex
 #, elixir-autogen, elixir-format
 msgid "What happens next"
@@ -520,16 +438,6 @@ msgstr "Co warto wiedzieć"
 msgid "You already have an account"
 msgstr "Masz już konto"
 
-#: lib/tymeslot/emails/templates/email_change_verification.ex
-#, elixir-autogen, elixir-format
-msgid "You asked to change the email address on your Synantesis account to %{new_email}."
-msgstr "Na twoim koncie Synantesis zgłoszono zmianę adresu e-mail na %{new_email}."
-
-#: lib/tymeslot/emails/templates/email_change_verification.ex
-#, elixir-autogen, elixir-format
-msgid "You asked to change the email address on your Synantesis account. Confirm the new address below to finish the switch."
-msgstr "Na twoim koncie Synantesis zgłoszono zmianę adresu e-mail. Potwierdź nowy adres poniżej, aby dokończyć zmianę."
-
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
 msgid "You may need to sign in again on other devices"
@@ -539,31 +447,6 @@ msgstr "Na innych urządzeniach może być konieczne ponowne zalogowanie"
 #, elixir-autogen, elixir-format
 msgid "You sign in with %{provider}."
 msgstr "Logujesz się przez konto %{provider}."
-
-#: lib/tymeslot/emails/templates/social_signup_confirmation.ex
-#, elixir-autogen, elixir-format
-msgid "You're signing up for Synantesis with %{provider}. Confirm this email address to create your account and sign in."
-msgstr "Rejestrujesz się w Synantesis przez konto %{provider}. Potwierdź ten adres e-mail, aby założyć konto i się zalogować."
-
-#: lib/tymeslot/emails/templates/email_change_confirmed.ex
-#, elixir-autogen, elixir-format
-msgid "Your Synantesis account email address has been successfully changed."
-msgstr "Adres e-mail konta Synantesis został zmieniony."
-
-#: lib/tymeslot/emails/templates/email_change_confirmed.ex
-#, elixir-autogen, elixir-format
-msgid "Your Synantesis account email address has been successfully changed. This confirmation is being sent to your previous address so you know the switch happened."
-msgstr "Adres e-mail konta Synantesis został zmieniony. To potwierdzenie wysyłamy na poprzedni adres, aby mieć pewność, że wiesz o tej zmianie."
-
-#: lib/tymeslot/emails/templates/no_password_to_reset.ex
-#, elixir-autogen, elixir-format
-msgid "Your Synantesis account has no password to reset."
-msgstr "Konto Synantesis nie ma hasła do zresetowania."
-
-#: lib/tymeslot/emails/templates/email_change_confirmed.ex
-#, elixir-autogen, elixir-format
-msgid "Your Synantesis email address has been changed."
-msgstr "Adres e-mail w Synantesis został zmieniony."
 
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
@@ -592,23 +475,8 @@ msgstr "Usunięcie konta"
 
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
-msgid "As you asked, your Synantesis account has been deleted, together with everything in it. This cannot be undone."
-msgstr "Zgodnie z twoją prośbą konto Synantesis zostało usunięte wraz z całą zawartością. Tej operacji nie można cofnąć."
-
-#: lib/tymeslot/emails/templates/account_deletion_notice.ex
-#, elixir-autogen, elixir-format
-msgid "As you asked, your Synantesis account is scheduled for deletion on %{date}. Until then it is frozen: your booking page is offline and nobody can book you. If you change your mind, sign in before that date and you can restore your account."
-msgstr "Zgodnie z twoją prośbą konto Synantesis zostanie usunięte %{date}. Do tego czasu jest zamrożone: strona rezerwacji jest wyłączona i nikt nie może zarezerwować spotkania. Jeśli zmienisz zdanie, zaloguj się przed tą datą, aby przywrócić konto."
-
-#: lib/tymeslot/emails/templates/account_deletion_notice.ex
-#, elixir-autogen, elixir-format
 msgid "Everything in it is gone."
 msgstr "Cała zawartość konta została usunięta."
-
-#: lib/tymeslot/emails/templates/account_deletion_notice.ex
-#, elixir-autogen, elixir-format
-msgid "If you did not ask for this, contact whoever runs this Synantesis service straight away."
-msgstr "Jeśli ta prośba nie pochodzi od ciebie, natychmiast skontaktuj się z osobą, która prowadzi tę usługę Synantesis."
 
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
@@ -640,30 +508,10 @@ msgstr "Konto zostało usunięte"
 msgid "Your account is scheduled for deletion"
 msgstr "Zaplanowano usunięcie konta"
 
-#: lib/tymeslot/emails/templates/account_deletion_notice.ex
-#, elixir-autogen, elixir-format
-msgid "Your upcoming bookings have been deleted from Synantesis. Your guests were not notified. Calendar events and video links that already exist have been left as they are. If a meeting will not take place, please contact your guests yourself."
-msgstr "Nadchodzące rezerwacje zostały usunięte z Synantesis. Goście nie zostali powiadomieni. Istniejące wydarzenia w kalendarzu i linki do spotkań wideo pozostały bez zmian. Jeśli spotkanie się nie odbędzie, skontaktuj się z gośćmi samodzielnie."
-
-#: lib/tymeslot/emails/templates/account_deletion_notice.ex
-#, elixir-autogen, elixir-format
-msgid "Your upcoming bookings will be deleted from Synantesis with your account. Your guests will not be notified. Calendar events and video links that already exist will stay as they are. If a meeting will not take place, please contact your guests yourself."
-msgstr "Nadchodzące rezerwacje zostaną usunięte z Synantesis razem z kontem. Goście nie zostaną powiadomieni. Istniejące wydarzenia w kalendarzu i linki do spotkań wideo pozostaną bez zmian. Jeśli spotkanie się nie odbędzie, skontaktuj się z gośćmi samodzielnie."
-
-#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
-#, elixir-autogen, elixir-format
-msgid "Someone just tried to create a new Synantesis account with this email address. It belongs to an account that is scheduled for deletion on %{date}. If it was you, sign in before then to restore that account, or sign up again after that date."
-msgstr "Ktoś właśnie próbował założyć nowe konto Synantesis z tym adresem e-mail. Należy on do konta, którego usunięcie zaplanowano na %{date}. Jeśli to ty, zaloguj się przed tą datą, aby przywrócić konto, albo zarejestruj się ponownie po tej dacie."
-
 #: lib/tymeslot/emails/templates/social_signup_confirmation.ex
 #, elixir-autogen, elixir-format
 msgid "Confirm your email to finish signing up"
 msgstr "Potwierdź adres e-mail, aby dokończyć rejestrację"
-
-#: lib/tymeslot/emails/templates/email_change_confirmed.ex
-#, elixir-autogen, elixir-format
-msgid "Email Address Changed - Synantesis Account"
-msgstr "Adres e-mail zmieniony – konto Synantesis"
 
 #: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
@@ -675,10 +523,242 @@ msgstr "Adres e-mail został zmieniony"
 msgid "Verify your email address"
 msgstr "Potwierdź adres e-mail"
 
+#: lib/tymeslot/emails/templates/email_change_notification.ex
+#, elixir-autogen, elixir-format
+msgid "⚠️ Email Change Request - Security Alert"
+msgstr "⚠️ Prośba o zmianę adresu e-mail – ostrzeżenie dotyczące bezpieczeństwa"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Add it to your email signature"
+msgstr "Dodaj go do podpisu e-mail"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Book a time with me: %{url}"
+msgstr "Umów się ze mną na spotkanie: %{url}"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Here is your booking page. Send it to anyone who needs a time with you."
+msgstr "Oto twoja strona rezerwacji. Wyślij ją każdemu, kto chce się z tobą umówić."
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your page"
+msgstr "Zarządzaj stroną"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your page: %{url}"
+msgstr "Zarządzaj stroną: %{url}"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Open your page"
+msgstr "Otwórz stronę"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "QR code for your booking page"
+msgstr "Kod QR strony rezerwacji"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking link"
+msgstr "Twój link do rezerwacji"
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page, ready to send to anyone."
+msgstr "Strona rezerwacji, którą możesz wysłać każdemu."
+
+#: lib/tymeslot/emails/templates/booking_link.ex
+#, elixir-autogen, elixir-format
+msgid "Your page"
+msgstr "Twoja strona"
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "Accept invitation"
+msgstr "Przyjmij zaproszenie"
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "Accept invitation:"
+msgstr "Przyjmij zaproszenie:"
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "If you weren't expecting this invitation, you can ignore this email."
+msgstr "Jeśli nie spodziewasz się tego zaproszenia, możesz zignorować tę wiadomość."
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "Invitation"
+msgstr "Zaproszenie"
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "This link is valid for 7 days."
+msgstr "Ten link jest ważny przez 7 dni."
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "You're invited to Synantesis"
+msgstr "Zaproszenie do Synantesis"
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "Your account is ready and waiting."
+msgstr "Twoje konto jest gotowe i czeka na ciebie."
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "An administrator has created a Synantesis account for you. Accept the invitation to choose how you'll sign in and set up your booking page."
+msgstr "Administrator utworzył dla ciebie konto Synantesis. Przyjmij zaproszenie, aby wybrać sposób logowania i skonfigurować stronę rezerwacji."
+
+#: lib/tymeslot/emails/templates/account_invitation.ex
+#, elixir-autogen, elixir-format
+msgid "Your Synantesis account is ready. Accept the invitation to sign in."
+msgstr "Twoje konto Synantesis jest gotowe. Przyjmij zaproszenie, aby się zalogować."
+
+#: lib/tymeslot/emails/templates/email_change_notification.ex
+#, elixir-autogen, elixir-format
+msgid "A change was requested on your Synantesis account."
+msgstr "Zgłoszono zmianę na twoim koncie Synantesis."
+
+#: lib/tymeslot/emails/templates/email_change_notification.ex
+#, elixir-autogen, elixir-format
+msgid "A request has been made to change the email address on your Synantesis account. We're letting you know so you can confirm it was you."
+msgstr "Na twoim koncie Synantesis zgłoszono zmianę adresu e-mail. Informujemy o tym, aby mieć pewność, że zgłoszenie pochodzi od ciebie."
+
+#: lib/tymeslot/emails/templates/account_deletion_notice.ex
+#, elixir-autogen, elixir-format
+msgid "As you asked, your Synantesis account has been deleted, together with everything in it. This cannot be undone."
+msgstr "Zgodnie z twoją prośbą konto Synantesis zostało usunięte wraz z całą zawartością. Tej operacji nie można cofnąć."
+
+#: lib/tymeslot/emails/templates/account_deletion_notice.ex
+#, elixir-autogen, elixir-format
+msgid "As you asked, your Synantesis account is scheduled for deletion on %{date}. Until then it is frozen: your booking page is offline and nobody can book you. If you change your mind, sign in before that date and you can restore your account."
+msgstr "Zgodnie z twoją prośbą konto Synantesis zostanie usunięte %{date}. Do tego czasu jest zamrożone: strona rezerwacji jest wyłączona i nikt nie może zarezerwować spotkania. Jeśli zmienisz zdanie, zaloguj się przed tą datą, aby przywrócić konto."
+
+#: lib/tymeslot/emails/templates/email_change_verification.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm the new email address on your Synantesis account."
+msgstr "Potwierdź nowy adres e-mail na koncie Synantesis."
+
+#: lib/tymeslot/emails/templates/social_signup_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm your email to finish signing up for Synantesis."
+msgstr "Potwierdź e-mail, aby dokończyć rejestrację w Synantesis."
+
+#: lib/tymeslot/emails/templates/email_change_confirmed.ex
+#, elixir-autogen, elixir-format
+msgid "Email Address Changed - Synantesis Account"
+msgstr "Adres e-mail zmieniony – konto Synantesis"
+
+#: lib/tymeslot/emails/templates/email_verification.ex
+#, elixir-autogen, elixir-format
+msgid "For your security, this link expires in 24 hours. If you didn't sign up for Synantesis, no further action is needed."
+msgstr "Dla bezpieczeństwa ten link wygasa po 24 godzinach. Jeśli konto w Synantesis nie zostało założone przez ciebie, nic więcej nie musisz robić."
+
+#: lib/tymeslot/emails/templates/email_verification.ex
+#, elixir-autogen, elixir-format
+msgid "For your security, this link expires in 24 hours. If you didn't sign up for Synantesis, you can ignore this email."
+msgstr "Dla bezpieczeństwa ten link wygasa po 24 godzinach. Jeśli konto w Synantesis nie zostało założone przez ciebie, zignoruj tę wiadomość."
+
+#: lib/tymeslot/emails/templates/account_deletion_notice.ex
+#, elixir-autogen, elixir-format
+msgid "If you did not ask for this, contact whoever runs this Synantesis service straight away."
+msgstr "Jeśli ta prośba nie pochodzi od ciebie, natychmiast skontaktuj się z osobą, która prowadzi tę usługę Synantesis."
+
+#: lib/tymeslot/emails/templates/password_reset.ex
+#, elixir-autogen, elixir-format
+msgid "Instructions to reset your Synantesis password."
+msgstr "Instrukcja resetowania hasła do Synantesis."
+
+#: lib/tymeslot/emails/templates/no_password_to_reset.ex
+#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Sign In to Synantesis"
+msgstr "Zaloguj się do Synantesis"
+
+#: lib/tymeslot/emails/templates/no_password_to_reset.ex
+#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Sign In to Synantesis:"
+msgstr "Zaloguj się do Synantesis:"
+
+#: lib/tymeslot/emails/templates/no_password_to_reset.ex
+#, elixir-autogen, elixir-format
+msgid "Someone asked to reset the password for your Synantesis account, but your account signs in with %{provider}, so it has no password to reset. Use the button below and choose %{provider} to sign in."
+msgstr "Ktoś poprosił o zresetowanie hasła do twojego konta Synantesis, ale logujesz się na nie przez konto %{provider}, więc nie ma ono hasła do zresetowania. Kliknij przycisk poniżej i wybierz logowanie przez konto %{provider}."
+
+#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone just tried to create a new Synantesis account with this email address, which already has an account. If it was you, sign in below, or reset your password if you can't remember it."
+msgstr "Ktoś właśnie próbował założyć nowe konto Synantesis z tym adresem e-mail, choć konto z tym adresem już istnieje. Jeśli to ty, zaloguj się poniżej albo zresetuj hasło, jeśli go nie pamiętasz."
+
+#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone just tried to create a new Synantesis account with this email address, which already has an account. If it was you, sign in with %{provider} below."
+msgstr "Ktoś właśnie próbował założyć nowe konto Synantesis z tym adresem e-mail, choć konto z tym adresem już istnieje. Jeśli to ty, zaloguj się poniżej przez konto %{provider}."
+
+#: lib/tymeslot/emails/templates/signup_attempt_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone just tried to create a new Synantesis account with this email address. It belongs to an account that is scheduled for deletion on %{date}. If it was you, sign in before then to restore that account, or sign up again after that date."
+msgstr "Ktoś właśnie próbował założyć nowe konto Synantesis z tym adresem e-mail. Należy on do konta, którego usunięcie zaplanowano na %{date}. Jeśli to ty, zaloguj się przed tą datą, aby przywrócić konto, albo zarejestruj się ponownie po tej dacie."
+
+#: lib/tymeslot/emails/templates/social_signup_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "This link expires in 24 hours. If you didn't sign up for Synantesis, you can ignore this email and no account will be created."
+msgstr "Ten link wygasa po 24 godzinach. Jeśli rejestracja w Synantesis nie pochodzi od ciebie, zignoruj tę wiadomość – konto nie zostanie założone."
+
+#: lib/tymeslot/emails/templates/email_verification.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome to Synantesis"
+msgstr "Witaj w Synantesis"
+
+#: lib/tymeslot/emails/templates/email_verification.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome to Synantesis - please verify your email."
+msgstr "Witamy w Synantesis – potwierdź adres e-mail."
+
+#: lib/tymeslot/emails/templates/email_verification.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome to Synantesis!"
+msgstr "Witamy w Synantesis!"
+
 #: lib/tymeslot/emails/templates/signup_attempt_notice.ex
 #, elixir-autogen, elixir-format
 msgid "You already have a Synantesis account"
 msgstr "Masz już konto Synantesis"
+
+#: lib/tymeslot/emails/templates/email_change_verification.ex
+#, elixir-autogen, elixir-format
+msgid "You asked to change the email address on your Synantesis account to %{new_email}."
+msgstr "Na twoim koncie Synantesis zgłoszono zmianę adresu e-mail na %{new_email}."
+
+#: lib/tymeslot/emails/templates/email_change_verification.ex
+#, elixir-autogen, elixir-format
+msgid "You asked to change the email address on your Synantesis account. Confirm the new address below to finish the switch."
+msgstr "Na twoim koncie Synantesis zgłoszono zmianę adresu e-mail. Potwierdź nowy adres poniżej, aby dokończyć zmianę."
+
+#: lib/tymeslot/emails/templates/social_signup_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "You're signing up for Synantesis with %{provider}. Confirm this email address to create your account and sign in."
+msgstr "Rejestrujesz się w Synantesis przez konto %{provider}. Potwierdź ten adres e-mail, aby założyć konto i się zalogować."
+
+#: lib/tymeslot/emails/templates/email_change_confirmed.ex
+#, elixir-autogen, elixir-format
+msgid "Your Synantesis account email address has been successfully changed."
+msgstr "Adres e-mail konta Synantesis został zmieniony."
+
+#: lib/tymeslot/emails/templates/email_change_confirmed.ex
+#, elixir-autogen, elixir-format
+msgid "Your Synantesis account email address has been successfully changed. This confirmation is being sent to your previous address so you know the switch happened."
+msgstr "Adres e-mail konta Synantesis został zmieniony. To potwierdzenie wysyłamy na poprzedni adres, aby mieć pewność, że wiesz o tej zmianie."
 
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
@@ -690,12 +770,27 @@ msgstr "Konto Synantesis zostało usunięte"
 msgid "Your Synantesis account has no password"
 msgstr "Konto Synantesis nie ma hasła"
 
+#: lib/tymeslot/emails/templates/no_password_to_reset.ex
+#, elixir-autogen, elixir-format
+msgid "Your Synantesis account has no password to reset."
+msgstr "Konto Synantesis nie ma hasła do zresetowania."
+
 #: lib/tymeslot/emails/templates/account_deletion_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Your Synantesis account is scheduled for deletion"
 msgstr "Zaplanowano usunięcie konta Synantesis"
 
-#: lib/tymeslot/emails/templates/email_change_notification.ex
+#: lib/tymeslot/emails/templates/email_change_confirmed.ex
 #, elixir-autogen, elixir-format
-msgid "⚠️ Email Change Request - Security Alert"
-msgstr "⚠️ Prośba o zmianę adresu e-mail – ostrzeżenie dotyczące bezpieczeństwa"
+msgid "Your Synantesis email address has been changed."
+msgstr "Adres e-mail w Synantesis został zmieniony."
+
+#: lib/tymeslot/emails/templates/account_deletion_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Your upcoming bookings have been deleted from Synantesis. Your guests were not notified. Calendar events and video links that already exist have been left as they are. If a meeting will not take place, please contact your guests yourself."
+msgstr "Nadchodzące rezerwacje zostały usunięte z Synantesis. Goście nie zostali powiadomieni. Istniejące wydarzenia w kalendarzu i linki do spotkań wideo pozostały bez zmian. Jeśli spotkanie się nie odbędzie, skontaktuj się z gośćmi samodzielnie."
+
+#: lib/tymeslot/emails/templates/account_deletion_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Your upcoming bookings will be deleted from Synantesis with your account. Your guests will not be notified. Calendar events and video links that already exist will stay as they are. If a meeting will not take place, please contact your guests yourself."
+msgstr "Nadchodzące rezerwacje zostaną usunięte z Synantesis razem z kontem. Goście nie zostaną powiadomieni. Istniejące wydarzenia w kalendarzu i linki do spotkań wideo pozostaną bez zmian. Jeśli spotkanie się nie odbędzie, skontaktuj się z gośćmi samodzielnie."

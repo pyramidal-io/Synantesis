@@ -19,6 +19,9 @@ import { RecaptchaV3Hook } from "../hooks/recaptcha_v3_hook"
 import { EmailLogoUpload } from "../hooks/email_logo_upload"
 import { AutoUpload } from "../hooks/auto_upload"
 import { ScrollStrip } from "../hooks/scroll_strip"
+import { StageScale, prefitStages } from "../hooks/stage_scale"
+import { StickyNavClearance } from "../hooks/sticky_nav_clearance"
+import { ShareLink, StageIframe } from "../hooks/share_link"
 import { installAnalytics, installEventBridge, installClickTracking, AnalyticsView } from "../analytics"
 import { installImageFallback } from "../image_fallback"
 import { installClipboardCopy } from "../clipboard_copy"
@@ -85,8 +88,22 @@ const CoreHooks = {
   // Every tab strip and segmented control carries it, and those render on
   // pages without the dashboard bundle (the analytics page), so it
   // is registered for every page. It is a few lines.
-  ScrollStrip
+  ScrollStrip,
+
+  // The onboarding stage's page miniature and its sticky nav row; onboarding
+  // has no route bundle (see AutoUpload above), so they are registered here.
+  // Each is a few lines. So are the live step's share button and the
+  // iframe of the host's real page it switches on.
+  StageScale,
+  StickyNavClearance,
+  ShareLink,
+  StageIframe
 }
+
+// The onboarding stage's miniature is sized by a hook, which only mounts once
+// the socket connects; fitting it now keeps a reload from showing it small
+// and then growing (stage_scale.js).
+prefitStages()
 
 // /embed-live for framed pages and pages served as an embed (see liveSocketPath)
 const socketPath = liveSocketPath()
@@ -133,6 +150,17 @@ window.addEventListener("phx:reset-form", (e) => {
 window.addEventListener("phx:focus", (e) => {
   const el = document.getElementById(e.detail.id);
   if (el) el.focus();
+});
+
+// Bring the first error inside a container into view after a rejected
+// submit (`push_event(socket, "scroll-to-error", %{id: ...})`): a field error
+// or an alert box below the fold of a scrolling dialog body is otherwise
+// never seen on a phone. Scrolls only; focusing the field would open the
+// on-screen keyboard and shrink the view again.
+window.addEventListener("phx:scroll-to-error", (e) => {
+  const container = document.getElementById(e.detail.id);
+  const target = container && container.querySelector('[role="alert"], [aria-invalid="true"]');
+  if (target) target.scrollIntoView({ block: "center", inline: "nearest" });
 });
 
 // Inline "Saved" pulse for the admin settings autosave inputs. The flash

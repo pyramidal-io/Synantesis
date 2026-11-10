@@ -269,11 +269,6 @@ msgstr "Hallo, %{amount} Ihrer Zahlung von %{original} wurden erstattet."
 msgid "Hi, your payment of %{amount} has been refunded in full."
 msgstr "Hallo, Ihre Zahlung in Höhe von %{amount} wurde vollständig erstattet."
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
-msgstr "Falls der Termin nicht mehr stattfindet, sagen Sie ihn bitte in Synantesis ab, damit der Teilnehmer benachrichtigt und das Zeitfenster freigegeben wird."
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added the meeting to your calendar, the attached file removes it there."
@@ -508,11 +503,6 @@ msgstr "Die letzte Person hat ihren Platz storniert"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was deleted from your external calendar but is still active in Synantesis."
-msgstr "Der Termin „%{title}“ wurde aus Ihrem externen Kalender gelöscht, ist aber in Synantesis weiterhin aktiv."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was deleted from your external calendar. Synantesis still has this booking on record - please review and cancel it here if the meeting is no longer taking place."
 msgstr "Der Termin „%{title}“ wurde aus Ihrem externen Kalender gelöscht. Synantesis hat diese Buchung noch gespeichert - bitte überprüfen Sie sie und sagen Sie sie hier ab, falls der Termin nicht mehr stattfindet."
 
@@ -520,11 +510,6 @@ msgstr "Der Termin „%{title}“ wurde aus Ihrem externen Kalender gelöscht. S
 #, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Synantesis still holds the original booking - please review the details and update or cancel it accordingly."
 msgstr "Der Termin „%{title}“ wurde in Ihrem externen Kalender verschoben. In Synantesis ist weiterhin die ursprüngliche Buchung gespeichert - bitte überprüfen Sie die Details und aktualisieren oder stornieren Sie sie entsprechend."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Synantesis still holds the original booking shown below."
-msgstr "Der Termin „%{title}“ wurde in Ihrem externen Kalender verschoben. In Synantesis ist weiterhin die ursprüngliche Buchung gespeichert (siehe unten)."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -552,11 +537,6 @@ msgstr[1] "Die %{count} Gäste wurden ebenfalls benachrichtigt."
 #, elixir-autogen, elixir-format
 msgid "This group meeting was <strong>rescheduled in your external calendar</strong>. Synantesis still shows the original time above, and its participants still expect it. To keep the original time, move the event back in your calendar. To change it, send the participants a reschedule request from your dashboard, or cancel the meeting there so every participant is notified."
 msgstr "Dieser Gruppentermin wurde <strong>in Ihrem externen Kalender verschoben</strong>. Synantesis zeigt oben weiterhin die ursprüngliche Zeit, und die Teilnehmenden rechnen weiterhin damit. Um die ursprüngliche Zeit beizubehalten, verschieben Sie den Kalendereintrag in Ihrem Kalender zurück. Um sie zu ändern, senden Sie den Teilnehmenden über Ihr Dashboard eine Verschiebungsanfrage oder sagen Sie den Termin dort ab, damit alle Teilnehmenden benachrichtigt werden."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "This meeting was <strong>removed from your external calendar</strong> but is still active in Synantesis. If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
-msgstr "Dieser Termin wurde <strong>aus Ihrem externen Kalender entfernt</strong>, ist aber in Synantesis weiterhin aktiv. Falls er nicht mehr stattfindet, sagen Sie ihn bitte in Synantesis ab, damit der Teilnehmer benachrichtigt und das Zeitfenster freigegeben wird."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -707,3 +687,23 @@ msgstr "Ihre Gäste wurden über die Absage informiert."
 #, elixir-autogen, elixir-format
 msgid "Video call"
 msgstr "Videoanruf"
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
+msgstr "Falls der Termin nicht mehr stattfindet, sagen Sie ihn bitte in Synantesis ab, damit der Teilnehmer benachrichtigt und das Zeitfenster freigegeben wird."
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "The meeting \"%{title}\" was deleted from your external calendar but is still active in Synantesis."
+msgstr "Der Termin „%{title}“ wurde aus Ihrem externen Kalender gelöscht, ist aber in Synantesis weiterhin aktiv."
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Synantesis still holds the original booking shown below."
+msgstr "Der Termin „%{title}“ wurde in Ihrem externen Kalender verschoben. In Synantesis ist weiterhin die ursprüngliche Buchung gespeichert (siehe unten)."
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting was <strong>removed from your external calendar</strong> but is still active in Synantesis. If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
+msgstr "Dieser Termin wurde <strong>aus Ihrem externen Kalender entfernt</strong>, ist aber in Synantesis weiterhin aktiv. Falls er nicht mehr stattfindet, sagen Sie ihn bitte in Synantesis ab, damit der Teilnehmer benachrichtigt und das Zeitfenster freigegeben wird."

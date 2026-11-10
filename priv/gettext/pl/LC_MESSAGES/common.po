@@ -37,11 +37,6 @@ msgstr "Nieobsługiwana przeglądarka"
 msgid "Cancel"
 msgstr "Anuluj"
 
-#: lib/tymeslot_web/components/language_switcher.ex
-#, elixir-autogen, elixir-format
-msgid "Change language"
-msgstr "Zmień język"
-
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
 msgid "Close"
@@ -132,11 +127,6 @@ msgstr "Ta aplikacja wymaga JavaScriptu. Włącz go w ustawieniach przeglądarki
 msgid "This timezone will be used for your availability and scheduling."
 msgstr "Ta strefa czasowa będzie używana dla dostępności i rezerwacji."
 
-#: lib/tymeslot_web/components/core_components/brand.ex
-#, elixir-autogen, elixir-format
-msgid "Synantesis logo"
-msgstr "Logo Synantesis"
-
 #: lib/tymeslot_web/components/timezone_dropdown.ex
 #, elixir-autogen, elixir-format
 msgid "Your Timezone"
@@ -191,11 +181,6 @@ msgstr "Piękna rezerwacja spotkań w twoim stylu. Bez reklam, bez śledzenia."
 #, elixir-autogen, elixir-format
 msgid "View on GitHub"
 msgstr "Zobacz na GitHubie"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "© %{year} Synantesis. All rights reserved."
-msgstr "© %{year} Synantesis. Wszelkie prawa zastrzeżone."
 
 #: lib/tymeslot_web/components/core_components/containers.ex
 #, elixir-autogen, elixir-format
@@ -372,10 +357,33 @@ msgstr "Ładowanie"
 msgid "✓ Acknowledged"
 msgstr "✓ Potwierdzono"
 
-#: lib/tymeslot_web/components/core_components/brand.ex
-msgid "Source code for this version (AGPLv3)"
-msgstr "Kod źródłowy tej wersji (AGPLv3)"
+#: lib/tymeslot_web/plugs/forgery_protection.ex
+#, elixir-autogen, elixir-format
+msgid "Your session has changed since this page was opened. Please try again."
+msgstr "Twoja sesja zmieniła się od otwarcia tej strony. Spróbuj ponownie."
+
+#. Spoken name of the language menu button. Keep %{language} first: speech input users say the language name they see on the button.
+#: lib/tymeslot_web/components/language_switcher.ex
+#, elixir-autogen, elixir-format
+msgid "%{language}, change language"
+msgstr "%{language}, zmień język"
 
 #: lib/tymeslot_web/components/core_components/brand.ex
+#, elixir-autogen, elixir-format
+msgid "Source code for this version (AGPLv3)"
+msgstr ""
+
+#: lib/tymeslot_web/components/core_components/brand.ex
+#, elixir-autogen, elixir-format
 msgid "Source repository (AGPLv3)"
-msgstr "Repozytorium kodu źródłowego (AGPLv3)"
+msgstr ""
+
+#: lib/tymeslot_web/components/core_components/brand.ex
+#, elixir-autogen, elixir-format
+msgid "Synantesis logo"
+msgstr "Logo Synantesis"
+
+#: lib/tymeslot_web/components/site_components.ex
+#, elixir-autogen, elixir-format
+msgid "© %{year} Synantesis. All rights reserved."
+msgstr "© %{year} Synantesis. Wszelkie prawa zastrzeżone."

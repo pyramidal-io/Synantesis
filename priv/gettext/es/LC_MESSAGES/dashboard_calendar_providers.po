@@ -37,6 +37,7 @@ msgid "Could not save: %{reason}"
 msgstr "No se pudo guardar: %{reason}"
 
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Could not sign in with those credentials"
 msgstr "No se pudo iniciar sesión con esos datos de acceso"
@@ -57,6 +58,7 @@ msgid "Integration Name"
 msgstr "Nombre de la integración"
 
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
+#: lib/tymeslot_web/live/onboarding_live/calendar_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Integration not found"
 msgstr "No se encontró la integración"
@@ -481,7 +483,7 @@ msgstr "Sincronizar las horas ocupadas y las reservas con un Exchange Server loc
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/exchange_config.ex
 #, elixir-autogen, elixir-format
 msgid "This mailbox is read from and written to: it blocks the times you're already busy, and confirmed bookings are added to the calendar you choose as your booking destination. Exchange does not report which calendars your account may write to, so if you choose one it cannot write to, the first booking sent there fails."
-msgstr "Synantesis lee este buzón y también escribe en él. Así, Synantesis bloquea las horas que ya tienes ocupadas y agrega las reservas confirmadas al calendario que elijas como destino de tus reservas. Exchange no indica en qué calendarios puede escribir tu cuenta. Si eliges uno en el que no puede escribir, fallará la primera reserva que se envíe ahí."
+msgstr "Tymeslot lee este buzón y también escribe en él. Así, Tymeslot bloquea las horas que ya tienes ocupadas y agrega las reservas confirmadas al calendario que elijas como destino de tus reservas. Exchange no indica en qué calendarios puede escribir tu cuenta. Si eliges uno en el que no puede escribir, fallará la primera reserva que se envíe ahí."
 
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
 #, elixir-autogen, elixir-format
@@ -640,3 +642,23 @@ msgstr "Si revocaste la contraseña específica para la app anterior o cambiaste
 #, elixir-autogen, elixir-format
 msgid "Keep this password for as long as you use Synantesis. Revoking it, or changing your Apple ID password, disconnects iCloud, and your booking page offers no times until you reconnect."
 msgstr "Conserva esta contraseña mientras uses Synantesis. Si la revocas o cambias la contraseña de tu Apple ID, iCloud se desconecta y tu página de reservas no ofrece horarios hasta que vuelvas a conectarlo."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
+#, elixir-autogen, elixir-format
+msgid "Enter your Apple ID email and that password below."
+msgstr "Escribe abajo el correo de tu Apple ID y esa contraseña."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
+#, elixir-autogen, elixir-format
+msgid "Open your Apple Account"
+msgstr "Abre tu cuenta de Apple"
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
+#, elixir-autogen, elixir-format
+msgid "Under Sign-In and Security, choose App-Specific Passwords and create one."
+msgstr "En Inicio de sesión y seguridad, elige Contraseñas específicas para apps y genera una."
+
+#: lib/tymeslot_web/components/dashboard/integrations/calendar/shared_form_components.ex
+#, elixir-autogen, elixir-format
+msgid "iCloud needs an app-specific password, not your Apple ID password."
+msgstr "iCloud necesita una contraseña específica para la app, no la contraseña de tu Apple ID."

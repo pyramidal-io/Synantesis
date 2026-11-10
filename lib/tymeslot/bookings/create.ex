@@ -178,7 +178,11 @@ defmodule Tymeslot.Bookings.Create do
         referrer_host: Map.get(meeting_params, :referrer_host),
         tracking_params: Map.get(meeting_params, :tracking_params, %{}),
         visitor_hash: Map.get(meeting_params, :visitor_hash),
-        booking_page_id: BookingPages.existing_id(Map.get(meeting_params, :booking_page_id)),
+        booking_page_id:
+          BookingPages.existing_id(
+            Map.get(meeting_params, :booking_page_id),
+            Map.get(meeting_params, :organizer_user_id)
+          ),
         # Set by the booking page from the host the request reached, never
         # from anything the booker sent (`TymeslotWeb.Hooks.BrandHook`).
         brand_key: Map.get(meeting_params, :brand_key)
