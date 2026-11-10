@@ -272,6 +272,23 @@ if config_env() == :prod do
 
   config :tymeslot, :brands, brands
 
+  # The REST booking API (docs/BOOKING_API.md): off unless
+  # SYNANTESIS_BOOKING_API is "true". Off, every /api/v1 route answers 404
+  # and nothing else changes; turning it off is the rollback.
+  booking_api_enabled =
+    case System.get_env("SYNANTESIS_BOOKING_API") do
+      value when value in [nil, "", "false"] ->
+        false
+
+      "true" ->
+        true
+
+      other ->
+        raise "SYNANTESIS_BOOKING_API must be \"true\" or \"false\", got: #{inspect(other)}"
+    end
+
+  config :tymeslot, :booking_api, enabled: booking_api_enabled
+
   # With brands, a LiveView socket may also come from a verified brand's
   # HTTPS origin (`TymeslotWeb.BrandOrigins`).
   check_origin_config =

@@ -346,9 +346,7 @@ defmodule TymeslotWeb.Themes.Shared.BookingLocation do
 
   @doc "Whether the chosen location asks the booker for their phone number."
   @spec phone_required?(map()) :: boolean()
-  def phone_required?(assigns) do
-    match?(%LocationOption{kind: :phone, collect_from_guest: true}, selected(assigns))
-  end
+  def phone_required?(assigns), do: LocationSelection.asks_for_phone?(selected(assigns))
 
   @doc """
   Records where the meeting a submission wrote is, for the confirmation.

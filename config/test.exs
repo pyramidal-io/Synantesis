@@ -21,6 +21,9 @@ config :tymeslot, :poll_email_limits,
   per_recipient_day: 1_000,
   link_requests_per_poll_hour: 1_000
 
+# The REST booking API is on in tests; a test of turning it off sets it.
+config :tymeslot, :booking_api, enabled: true
+
 # Core uses Tymeslot.PubSub in tests
 config :tymeslot, :pubsub_name, Tymeslot.PubSub
 

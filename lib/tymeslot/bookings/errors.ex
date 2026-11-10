@@ -40,6 +40,8 @@ defmodule Tymeslot.Bookings.Errors do
           | :checkout_failed
           | :meeting_not_found
           | :failed_to_update_meeting
+          | :unsupported_meeting_type
+          | :idempotency_claim_lost
           | refusal()
 
   # Table rather than a clause ladder: every entry is the same behaviour over
@@ -84,7 +86,14 @@ defmodule Tymeslot.Bookings.Errors do
     # the brand's page cannot take it, as if it no longer offered it.
     group_type_shared_across_brands: :meeting_type_inactive,
     # A group session already started under another brand.
-    slot_held_by_other_brand: :slot_taken
+    slot_held_by_other_brand: :slot_taken,
+    # A booking that carries a caller's record (`Create.execute/3`'s
+    # `:record`, the REST booking API's idempotency key) on a type that is
+    # not free and one-to-one, or whose record could not be written because
+    # another request took the key over. Neither reaches the booking page,
+    # which passes no record.
+    unsupported_meeting_type: :unsupported_meeting_type,
+    idempotency_claim_lost: :idempotency_claim_lost
   }
 
   # `Tymeslot.Bookings.ScheduleCheck` is shared by `Create` and `Reschedule`,

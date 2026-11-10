@@ -97,6 +97,15 @@ defmodule Tymeslot.MeetingTypes.LocationSelection do
 
   defp several?(choices), do: Enum.any?(Map.values(choices || %{}), &(length(&1) > 1))
 
+  @doc """
+  Whether `option` asks the booker for their own phone number: a phone
+  location set to collect it. Such a booking needs the number; no other
+  location takes one (`display/2` ignores it).
+  """
+  @spec asks_for_phone?(LocationOption.t() | nil) :: boolean()
+  def asks_for_phone?(%LocationOption{kind: :phone, collect_from_guest: true}), do: true
+  def asks_for_phone?(_option), do: false
+
   @doc "The option with `id`, or the first one when `id` matches nothing."
   @spec fetch(map() | nil, String.t() | nil) :: LocationOption.t() | nil
   def fetch(meeting_type, id) do
