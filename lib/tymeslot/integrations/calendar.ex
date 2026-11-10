@@ -92,6 +92,15 @@ defmodule Tymeslot.Integrations.Calendar do
       )
 
   @doc """
+  Whether the user has any calendar integration, whether or not it is active
+  or can take bookings: the difference between a host who never connected a
+  calendar and one whose connection has stopped working.
+  """
+  @spec has_any_integration?(user_id()) :: boolean()
+  def has_any_integration?(user_id) when is_integer(user_id),
+    do: CalendarIntegrationQueries.exists_for_user?(user_id)
+
+  @doc """
   Whether the user's booking page can offer times, judged by their calendars:
 
     * `:taking_bookings`: a writable calendar is connected and none refused.
@@ -548,6 +557,19 @@ defmodule Tymeslot.Integrations.Calendar do
   defdelegate reconnect_caldav_integration(user_id, integration_id, params),
     to: Reconnection,
     as: :reconnect_for_user
+
+  @doc """
+  Reconnect an existing CalDAV-family integration in one step, keeping its
+  calendar selection, and switch it back on if it was paused. See
+  `Reconnection.reconnect_and_resume_for_user/4`.
+  """
+  @spec reconnect_and_resume_caldav_integration(user_id(), integration_id(), map()) ::
+          {:ok, integration()}
+          | {:error, :not_found | :duplicate_account | :no_calendars_selected}
+          | Reconnection.reconnect_error()
+  defdelegate reconnect_and_resume_caldav_integration(user_id, integration_id, params),
+    to: Reconnection,
+    as: :reconnect_and_resume_for_user
 
   @doc """
   Finalise the account-change branch by persisting the user's selected

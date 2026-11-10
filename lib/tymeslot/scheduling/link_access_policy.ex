@@ -100,6 +100,23 @@ defmodule Tymeslot.Scheduling.LinkAccessPolicy do
   end
 
   @doc """
+  The rule of `check_public_readiness/1`, judged from the dashboard's
+  `integration_status` (`Tymeslot.Dashboard.DashboardContext.get_integration_status/1`)
+  instead of a fresh read, so a dashboard that already holds the status can
+  tell its owner whether guests can open their page without querying again.
+
+  `has_calendar` there is the same test: an active integration whose provider
+  can take a booking.
+  """
+  @spec check_public_readiness(map() | nil, map() | nil) ::
+          {:ok, :ready} | {:error, public_reason}
+  def check_public_readiness(profile, integration_status) do
+    if Demo.demo_profile?(profile) or has_calendar?(integration_status),
+      do: {:ok, :ready},
+      else: {:error, :no_calendar}
+  end
+
+  @doc """
   Converts a policy reason to a user-friendly message for flash/errors on public pages.
   """
   @spec reason_to_message(public_reason | dashboard_reason) :: String.t()
@@ -133,12 +150,15 @@ defmodule Tymeslot.Scheduling.LinkAccessPolicy do
 
   def has_calendar?(_integration_status), do: false
 
-  # --- Private helpers ---
+  @doc """
+  Whether `profile` has a username to build a public link from. A blank
+  username does not count.
+  """
+  @spec has_username?(map() | nil) :: boolean()
+  def has_username?(nil), do: false
 
-  defp has_username?(nil), do: false
-
-  defp has_username?(%{username: username}) when is_binary(username),
+  def has_username?(%{username: username}) when is_binary(username),
     do: String.trim(username) != ""
 
-  defp has_username?(_user), do: false
+  def has_username?(_profile), do: false
 end

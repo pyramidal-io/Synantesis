@@ -269,11 +269,6 @@ msgstr "Olá, %{amount} do seu pagamento de %{original} foi reembolsado."
 msgid "Hi, your payment of %{amount} has been refunded in full."
 msgstr "Olá, seu pagamento de %{amount} foi reembolsado integralmente."
 
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
-msgstr "Se a reunião não vai mais acontecer, cancele-a no Synantesis para o participante ser avisado e o horário ficar livre."
-
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "If you added the meeting to your calendar, the attached file removes it there."
@@ -508,11 +503,6 @@ msgstr "O último participante cancelou a vaga"
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was deleted from your external calendar but is still active in Synantesis."
-msgstr "A reunião “%{title}” foi excluída do seu calendário externo, mas continua ativa no Synantesis."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was deleted from your external calendar. Synantesis still has this booking on record - please review and cancel it here if the meeting is no longer taking place."
 msgstr "A reunião “%{title}” foi excluída do seu calendário externo. O Synantesis ainda tem este agendamento registrado. Revise e cancele-o aqui se a reunião não vai mais acontecer."
 
@@ -520,11 +510,6 @@ msgstr "A reunião “%{title}” foi excluída do seu calendário externo. O Sy
 #, elixir-autogen, elixir-format
 msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Synantesis still holds the original booking - please review the details and update or cancel it accordingly."
 msgstr "A reunião “%{title}” foi remarcada no seu calendário externo. O Synantesis ainda guarda o agendamento original. Revise os dados e atualize ou cancele conforme o caso."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Synantesis still holds the original booking shown below."
-msgstr "A reunião “%{title}” foi remarcada no seu calendário externo. O Synantesis ainda guarda o agendamento original mostrado abaixo."
 
 #: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
@@ -552,11 +537,6 @@ msgstr[1] "Os %{count} convidados também foram avisados por e-mail."
 #, elixir-autogen, elixir-format
 msgid "This group meeting was <strong>rescheduled in your external calendar</strong>. Synantesis still shows the original time above, and its participants still expect it. To keep the original time, move the event back in your calendar. To change it, send the participants a reschedule request from your dashboard, or cancel the meeting there so every participant is notified."
 msgstr "Esta reunião em grupo foi <strong>remarcada no seu calendário externo</strong>. O Synantesis ainda mostra o horário original acima, e os participantes continuam contando com ele. Para manter o horário original, mova o evento de volta no seu calendário. Para alterá-lo, envie um pedido de remarcação aos participantes pelo seu painel ou cancele a reunião por lá, para que todos os participantes sejam avisados."
-
-#: lib/tymeslot/emails/templates/external_booking_change.ex
-#, elixir-autogen, elixir-format
-msgid "This meeting was <strong>removed from your external calendar</strong> but is still active in Synantesis. If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
-msgstr "Esta reunião foi <strong>removida do seu calendário externo</strong>, mas continua ativa no Synantesis. Se a reunião não vai mais acontecer, cancele-a no Synantesis para o participante ser avisado e o horário ficar livre."
 
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
@@ -707,3 +687,23 @@ msgstr "Seus convidados foram avisados do cancelamento."
 #, elixir-autogen, elixir-format
 msgid "Video call"
 msgstr "Chamada de vídeo"
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
+msgstr "Se a reunião não vai mais acontecer, cancele-a no Synantesis para o participante ser avisado e o horário ficar livre."
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "The meeting \"%{title}\" was deleted from your external calendar but is still active in Synantesis."
+msgstr "A reunião “%{title}” foi excluída do seu calendário externo, mas continua ativa no Synantesis."
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "The meeting \"%{title}\" was rescheduled in your external calendar. Synantesis still holds the original booking shown below."
+msgstr "A reunião “%{title}” foi remarcada no seu calendário externo. O Synantesis ainda guarda o agendamento original mostrado abaixo."
+
+#: lib/tymeslot/emails/templates/external_booking_change.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting was <strong>removed from your external calendar</strong> but is still active in Synantesis. If the meeting is no longer happening, please cancel it in Synantesis so the attendee is notified and the time slot is freed up."
+msgstr "Esta reunião foi <strong>removida do seu calendário externo</strong>, mas continua ativa no Synantesis. Se a reunião não vai mais acontecer, cancele-a no Synantesis para o participante ser avisado e o horário ficar livre."

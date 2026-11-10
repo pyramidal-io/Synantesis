@@ -23,6 +23,7 @@ defmodule Tymeslot.Profiles do
   alias Tymeslot.Profiles.Usernames
   alias Tymeslot.Repo
   alias Tymeslot.Security.EncryptedString
+  alias Tymeslot.Security.FieldValidators.UsernameValidator
   alias Tymeslot.Themes.Catalog
 
   @type user_id :: pos_integer()
@@ -142,6 +143,18 @@ defmodule Tymeslot.Profiles do
   end
 
   @doc """
+  Gets a profile by username with its user preloaded, as the scheduling flow
+  needs its organiser (`organizer_context/1`).
+  """
+  @spec get_organizer_by_username(username) :: profile | nil
+  def get_organizer_by_username(username) do
+    case ProfileQueries.get_by_username_with_user(username) do
+      {:ok, profile} -> profile
+      {:error, :not_found} -> nil
+    end
+  end
+
+  @doc """
   Marks a host's booking page as published the first time it goes live.
 
   A page is "published" once the host has a username set. The write is guarded
@@ -167,6 +180,24 @@ defmodule Tymeslot.Profiles do
 
     case ProfileQueries.mark_booking_page_published(profile_id, published_at) do
       1 -> {:ok, :published}
+      0 -> {:ok, :noop}
+    end
+  end
+
+  @doc """
+  Remembers when a host first copied or shared their booking link.
+
+  The stamp is a lower bound (copying is a client-side action the server only
+  hears about when the page is connected), so it must never gate behaviour.
+  Returns `{:ok, :shared}` only on the first share and `{:ok, :noop}` after.
+  """
+  @spec mark_booking_link_shared(profile()) :: {:ok, :shared | :noop}
+  def mark_booking_link_shared(%ProfileSchema{booking_link_first_shared_at: %DateTime{}}),
+    do: {:ok, :noop}
+
+  def mark_booking_link_shared(%ProfileSchema{id: profile_id}) do
+    case ProfileQueries.mark_booking_link_shared(profile_id, DateTime.utc_now(:second)) do
+      1 -> {:ok, :shared}
       0 -> {:ok, :noop}
     end
   end
@@ -309,6 +340,21 @@ defmodule Tymeslot.Profiles do
   defdelegate generate_default_username(user_id), to: Usernames
 
   @doc """
+  Suggests a booking link from a host's full name, or failing that their
+  `:email`, without writing anything; see
+  `Tymeslot.Profiles.Usernames.suggest/3`.
+  """
+  @spec suggest_username(String.t() | nil, user_id, keyword()) :: username
+  defdelegate suggest_username(full_name, user_id, opts \\ []), to: Usernames, as: :suggest
+
+  @doc """
+  Whether a username is no choice of the host's (blank, or the generated
+  default); see `Tymeslot.Profiles.Usernames.system_default?/2`.
+  """
+  @spec default_username?(username | nil, user_id) :: boolean()
+  defdelegate default_username?(username, user_id), to: Usernames, as: :system_default?
+
+  @doc """
   Checks if a username is available.
   """
   @spec username_available?(username) :: boolean()
@@ -321,6 +367,26 @@ defmodule Tymeslot.Profiles do
   @spec username_status(profile() | map() | nil, term()) ::
           :unchanged | :ok | {:invalid, String.t()} | :reserved | :taken
   defdelegate username_status(profile, username), to: Usernames, as: :status
+
+  @doc """
+  Brings typed text towards the accepted username shape (lowercase, spaces
+  to hyphens, disallowed characters dropped); see
+  `Tymeslot.Security.FieldValidators.UsernameValidator.normalise/1`.
+  """
+  @spec normalise_username(String.t()) :: username
+  defdelegate normalise_username(text), to: UsernameValidator, as: :normalise
+
+  @doc """
+  Why a username's shape is refused (`:required`, `{:too_short, min}`,
+  `{:too_long, max}`, `:format`), or `nil`; see
+  `Tymeslot.Security.FieldValidators.UsernameValidator.problem/2`.
+  """
+  @spec username_problem(term()) :: UsernameValidator.problem() | nil
+  defdelegate username_problem(username), to: UsernameValidator, as: :problem
+
+  @doc "The shortest and longest username accepted, as `{min, max}`."
+  @spec username_length_range() :: {pos_integer(), pos_integer()}
+  defdelegate username_length_range(), to: UsernameValidator, as: :length_range
 
   @doc """
   Why a profile changeset refused its username: `:taken` when another profile
@@ -518,6 +584,16 @@ defmodule Tymeslot.Profiles do
   def update_allowed_embed_domains(%ProfileSchema{} = profile, domains),
     do: ProfileQueries.update_embed_domains(profile, EmbedDomains.normalize(domains))
 
+  @doc """
+  Whether the host has allowed at least one site to embed their booking page.
+  The default, `["none"]`, and an empty list both block embedding everywhere.
+  """
+  @spec embedding_enabled?(%{allowed_embed_domains: [String.t()] | nil}) :: boolean()
+  def embedding_enabled?(%{allowed_embed_domains: domains}) when domains in [nil, [], ["none"]],
+    do: false
+
+  def embedding_enabled?(%{allowed_embed_domains: _domains}), do: true
+
   # --- Organizer Context ---
 
   @doc """
@@ -525,4 +601,11 @@ defmodule Tymeslot.Profiles do
   """
   @spec resolve_organizer_context(username) :: {:ok, map()} | {:error, :profile_not_found}
   defdelegate resolve_organizer_context(username), to: OrganizerContext
+
+  @doc """
+  The organiser context for a profile already found (`get_organizer_by_username/1`),
+  wearing its booking page when it presents one.
+  """
+  @spec organizer_context(profile) :: map()
+  defdelegate organizer_context(profile), to: OrganizerContext, as: :for_organizer
 end

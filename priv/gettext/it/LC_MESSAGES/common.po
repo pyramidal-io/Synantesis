@@ -41,11 +41,6 @@ msgstr "Browser non supportato"
 msgid "Cancel"
 msgstr "Annulla"
 
-#: lib/tymeslot_web/components/language_switcher.ex
-#, elixir-autogen, elixir-format
-msgid "Change language"
-msgstr "Cambia lingua"
-
 #: lib/tymeslot_web/components/core_components/flash.ex
 #, elixir-autogen, elixir-format
 msgid "Close"
@@ -136,11 +131,6 @@ msgstr "Questa applicazione richiede JavaScript per funzionare. Abilitalo nelle 
 msgid "This timezone will be used for your availability and scheduling."
 msgstr "Questo fuso orario verrà utilizzato per la tua disponibilità e per la pianificazione."
 
-#: lib/tymeslot_web/components/core_components/brand.ex
-#, elixir-autogen, elixir-format
-msgid "Synantesis logo"
-msgstr "Logo di Synantesis"
-
 #: lib/tymeslot_web/components/timezone_dropdown.ex
 #, elixir-autogen, elixir-format
 msgid "Your Timezone"
@@ -195,11 +185,6 @@ msgstr "Pianificazione di riunioni elegante e in linea con il tuo brand. Senza p
 #, elixir-autogen, elixir-format
 msgid "View on GitHub"
 msgstr "Vedi su GitHub"
-
-#: lib/tymeslot_web/components/site_components.ex
-#, elixir-autogen, elixir-format
-msgid "© %{year} Synantesis. All rights reserved."
-msgstr "© %{year} Synantesis. Tutti i diritti riservati."
 
 #: lib/tymeslot_web/components/core_components/containers.ex
 #, elixir-autogen, elixir-format
@@ -371,10 +356,34 @@ msgstr "Caricamento"
 msgid "✓ Acknowledged"
 msgstr "✓ Confermato"
 
+#: lib/tymeslot_web/plugs/forgery_protection.ex
+#, elixir-autogen, elixir-format
+msgid "Your session has changed since this page was opened. Please try again."
+msgstr "La tua sessione è cambiata da quando hai aperto questa pagina. Riprova."
+
+#. Spoken name of the language menu button. Keep %{language} first: speech input users say the language name they see on the button.
+#: lib/tymeslot_web/components/language_switcher.ex
+#, elixir-autogen, elixir-format
+msgid "%{language}, change language"
+msgstr "%{language}, cambia lingua"
+
 #: lib/tymeslot_web/components/core_components/brand.ex
+#, elixir-autogen, elixir-format
 msgid "Source code for this version (AGPLv3)"
 msgstr "Codice sorgente di questa versione (AGPLv3)"
 
 #: lib/tymeslot_web/components/core_components/brand.ex
+#, elixir-autogen, elixir-format
 msgid "Source repository (AGPLv3)"
 msgstr "Repository del codice sorgente (AGPLv3)"
+
+
+#: lib/tymeslot_web/components/core_components/brand.ex
+#, elixir-autogen, elixir-format
+msgid "Synantesis logo"
+msgstr "Logo di Synantesis"
+
+#: lib/tymeslot_web/components/site_components.ex
+#, elixir-autogen, elixir-format
+msgid "© %{year} Synantesis. All rights reserved."
+msgstr "© %{year} Synantesis. Tutti i diritti riservati."
