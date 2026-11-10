@@ -1,0 +1,297 @@
+defmodule Tymeslot.BookingApi.Bookings do
+  @moduledoc """
+  Creating and reading bookings through the REST booking API.
+
+  A booking is created through the booking page's own path
+  (`Tymeslot.Bookings.Create.execute/3`), so it is held to the same schedule,
+  booking window, limits, fresh calendar check and organiser booking lock,
+  and sets off the same emails, reminders, calendar event, video room and
+  webhooks. What the booking page's form and picker guarantee by
+  construction is checked here instead, before anything is written: the
+  meeting type is one the page offers and the API supports, and the length,
+  location, answers and guests are ones it offers.
+
+  Every request carries an idempotency key (`Tymeslot.BookingApi.Idempotency`).
+  The key is claimed before anything else, so a replay returns the booking
+  the first request made, whatever has changed since, and the booking
+  transaction records the key with the meeting it made.
+  """
+
+  alias Tymeslot.BookingApi.BookingRequest
+  alias Tymeslot.BookingApi.Catalog
+  alias Tymeslot.BookingApi.Idempotency
+  alias Tymeslot.BookingApi.RequestSchema
+  alias Tymeslot.BookingApi.Scope
+  alias Tymeslot.BookingApi.Slots
+  alias Tymeslot.Bookings.Create
+  alias Tymeslot.Bookings.LocationValidation
+  alias Tymeslot.CustomFields
+  alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Meetings.MeetingQueries
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Security.RateLimiter
+
+  @operation "bookings:create"
+
+  @typedoc "A booking as the API returns it: its API id and its meeting."
+  @type booking :: %{id: Ecto.UUID.t(), meeting: MeetingSchema.t()}
+
+  @type create_error ::
+          :not_found
+          | {:unsupported_meeting_type, Catalog.unsupported_reason() | :changed}
+          | {:validation, BookingRequest.errors()}
+          | {:slot_unavailable, atom()}
+          | :idempotency_key_reused
+          | {:idempotency_key_in_use, pos_integer()}
+          | {:rate_limited, String.t()}
+          | :availability_unverifiable
+          | :host_calendar_disconnected
+          | :booking_failed
+
+  @doc """
+  Creates the booking `request` asks for on `scope`'s page, once per
+  idempotency `key`.
+
+  `{:ok, :created, booking}` for a new booking, `{:ok, :replayed, booking}`
+  for a key whose booking was already made by an equivalent request.
+  """
+  @spec create(Scope.t(), String.t(), BookingRequest.t()) ::
+          {:ok, :created | :replayed, booking()} | {:error, create_error()}
+  def create(%Scope{} = scope, key, %BookingRequest{} = request) when is_binary(key) do
+    case Idempotency.claim(scope, @operation, key, BookingRequest.fingerprint(request)) do
+      {:replay, row} -> replay(row)
+      {:error, :key_reused} -> {:error, :idempotency_key_reused}
+      {:error, {:in_progress, seconds}} -> {:error, {:idempotency_key_in_use, seconds}}
+      {:claimed, claim} -> book_under(scope, claim, request)
+    end
+  end
+
+  @doc "The booking `id` made through the API on `scope`'s page, or `:not_found`."
+  @spec get(Scope.t(), String.t()) :: {:ok, booking()} | {:error, :not_found}
+  def get(%Scope{} = scope, id) when is_binary(id) do
+    with %RequestSchema{} = row <- Idempotency.completed(scope, @operation, id),
+         {:ok, meeting} <- meeting(row, Scope.owner_id(scope)) do
+      {:ok, %{id: row.id, meeting: meeting}}
+    else
+      _missing -> {:error, :not_found}
+    end
+  end
+
+  defp replay(%RequestSchema{} = row) do
+    case MeetingQueries.get_meeting(row.meeting_id) do
+      {:ok, meeting} -> {:ok, :replayed, %{id: row.id, meeting: meeting}}
+      {:error, :not_found} -> {:error, :not_found}
+    end
+  end
+
+  defp meeting(%RequestSchema{meeting_id: meeting_id}, owner_id) do
+    case MeetingQueries.get_meeting(meeting_id) do
+      {:ok, %MeetingSchema{organizer_user_id: ^owner_id} = meeting} -> {:ok, meeting}
+      _missing_or_foreign -> :error
+    end
+  end
+
+  # The claim is given back on every path that made no booking, raised
+  # errors included, so the key's next request runs again rather than
+  # waiting out the lease. A booking that committed has completed the claim,
+  # which `release/1` then leaves alone.
+  defp book_under(scope, claim, request) do
+    result =
+      try do
+        book(scope, claim, request)
+      rescue
+        error ->
+          Idempotency.release(claim)
+          reraise error, __STACKTRACE__
+      end
+
+    case result do
+      {:ok, meeting} ->
+        {:ok, :created, %{id: claim.id, meeting: meeting}}
+
+      {:error, _reason} = error ->
+        Idempotency.release(claim)
+        error
+    end
+  end
+
+  defp book(scope, claim, request) do
+    with {:ok, meeting_type} <- Catalog.fetch(scope, request.meeting_type_id),
+         :ok <- supported(meeting_type),
+         {:ok, duration} <- duration(meeting_type, request),
+         :ok <- location(meeting_type, request),
+         {:ok, snapshot, answers} <- answers(meeting_type, request),
+         {:ok, guests} <- guests(meeting_type, request),
+         {:ok, date, label} <- local_slot(request),
+         :ok <- rate_limit(scope, request) do
+      checked = %{
+        meeting_type: meeting_type,
+        date: date,
+        label: label,
+        duration: duration,
+        snapshot: snapshot,
+        answers: answers,
+        guests: guests
+      }
+
+      scope
+      |> meeting_params(request, checked)
+      |> Create.execute(form_data(request),
+        with_video_room: true,
+        record: &Idempotency.complete(claim, &1.id)
+      )
+      |> created()
+    end
+  end
+
+  # What the booking page's submit hands `Create.execute/3`, built from the
+  # request once every check above has passed.
+  defp meeting_params(scope, request, checked) do
+    %{
+      date: checked.date,
+      time: checked.label,
+      duration: checked.duration,
+      user_timezone: request.timezone,
+      organizer_user_id: Scope.owner_id(scope),
+      meeting_type_id: checked.meeting_type.id,
+      booking_page_id: scope.page.id,
+      brand_key: brand_key(scope),
+      attendee_locale: request.attendee.locale,
+      custom_fields_snapshot: checked.snapshot,
+      custom_field_answers: checked.answers,
+      guest_emails: checked.guests,
+      location_option_id: request.location[:option_id],
+      location_phone: request.location[:phone],
+      location_video_integration_id: request.location[:video_integration_id],
+      location_venue_id: request.location[:venue_id]
+    }
+  end
+
+  defp form_data(%BookingRequest{attendee: attendee}) do
+    %{"name" => attendee.name, "email" => attendee.email, "message" => attendee.message}
+  end
+
+  defp supported(meeting_type) do
+    case Catalog.supported(meeting_type) do
+      :ok -> :ok
+      {:error, reason} -> {:error, {:unsupported_meeting_type, reason}}
+    end
+  end
+
+  defp duration(meeting_type, request) do
+    case Catalog.duration(meeting_type, request.duration_minutes) do
+      {:ok, minutes} ->
+        {:ok, minutes}
+
+      {:error, :not_offered} ->
+        validation("duration_minutes", "is not a length this meeting type offers")
+    end
+  end
+
+  defp location(meeting_type, request) do
+    case LocationValidation.validate(meeting_type, request.location) do
+      :ok -> :ok
+      {:error, field, message} -> validation("location.#{field}", message)
+    end
+  end
+
+  # Answers are checked against the snapshot the booking will store, by the
+  # rules the booking page applies; an answer to a question the type does
+  # not ask is refused rather than dropped.
+  defp answers(meeting_type, request) do
+    snapshot = Catalog.questions(meeting_type)
+    known = MapSet.new(snapshot, & &1["id"])
+
+    case Enum.reject(Map.keys(request.answers), &MapSet.member?(known, &1)) do
+      [] ->
+        case CustomFields.validate_answers(snapshot, request.answers) do
+          {:ok, answers} -> {:ok, snapshot, answers}
+          {:error, errors} -> {:error, {:validation, prefixed("answers.", errors)}}
+        end
+
+      unknown ->
+        {:error,
+         {:validation, Map.new(unknown, &{"answers.#{&1}", ["is not a question of this type"]})}}
+    end
+  end
+
+  defp guests(_meeting_type, %{guests: []}), do: {:ok, []}
+
+  defp guests(meeting_type, %{guests: guests, attendee: %{email: email}}) do
+    limit = Catalog.guest_limit(meeting_type)
+    normalised = Enum.map(guests, &(&1 |> String.trim() |> String.downcase()))
+
+    cond do
+      limit == 0 ->
+        validation("guests", "this meeting type does not take guests")
+
+      length(Enum.uniq(normalised)) > limit ->
+        validation("guests", "at most #{limit} guests")
+
+      not Enum.all?(normalised, &Guests.valid_email?/1) ->
+        validation("guests", "must all be valid email addresses")
+
+      String.downcase(email) in normalised ->
+        validation("guests", "must not include the attendee")
+
+      true ->
+        {:ok, Guests.sanitize_emails(normalised, email, limit)}
+    end
+  end
+
+  defp local_slot(request) do
+    case Slots.local_slot(request.start, request.timezone) do
+      {:ok, date, label} -> {:ok, date, label}
+      :error -> {:error, {:slot_unavailable, :not_offered}}
+    end
+  end
+
+  # Charged only for a booking about to be attempted: a replay or a request
+  # refused above books nothing. The per-attendee limit is the booking
+  # page's own, so the API is no way round it.
+  defp rate_limit(scope, request) do
+    with :ok <- charge(:booking_api_create, scope.credential.id) do
+      charge(:booking_recipient, request.attendee.email)
+    end
+  end
+
+  defp charge(limit, key) do
+    case RateLimiter.check(limit, key) do
+      :ok -> :ok
+      {:error, :rate_limited, message} -> {:error, {:rate_limited, message}}
+    end
+  end
+
+  defp brand_key(scope) do
+    case Catalog.brand(scope) do
+      nil -> nil
+      brand -> brand.key
+    end
+  end
+
+  defp created({:ok, %MeetingSchema{} = meeting}), do: {:ok, meeting}
+  defp created({:error, reason}), do: {:error, creation_error(reason)}
+
+  # The booking page's classified reasons (`Tymeslot.Bookings.Errors`), as
+  # the API's errors.
+  defp creation_error(:slot_taken), do: {:slot_unavailable, :taken}
+  defp creation_error(:booking_limit_reached), do: {:slot_unavailable, :booking_limit_reached}
+  defp creation_error(:in_past), do: {:slot_unavailable, :in_past}
+  defp creation_error({:too_soon, _hours}), do: {:slot_unavailable, :too_soon}
+  defp creation_error({:too_far_ahead, _days}), do: {:slot_unavailable, :too_far_ahead}
+  defp creation_error(:invalid_datetime), do: {:slot_unavailable, :not_offered}
+  defp creation_error(:meeting_type_inactive), do: :not_found
+  defp creation_error(:meeting_type_not_found), do: :not_found
+  defp creation_error(:host_not_found), do: :not_found
+  defp creation_error(:unsupported_meeting_type), do: {:unsupported_meeting_type, :changed}
+  defp creation_error(:payments_unavailable), do: {:unsupported_meeting_type, :paid}
+  defp creation_error(:availability_unverifiable), do: :availability_unverifiable
+  defp creation_error(:host_calendar_disconnected), do: :host_calendar_disconnected
+  defp creation_error(:idempotency_claim_lost), do: {:idempotency_key_in_use, 1}
+  defp creation_error(_other), do: :booking_failed
+
+  defp validation(field, message), do: {:error, {:validation, %{field => [message]}}}
+
+  defp prefixed(prefix, errors),
+    do: Map.new(errors, fn {field, message} -> {prefix <> to_string(field), [message]} end)
+end

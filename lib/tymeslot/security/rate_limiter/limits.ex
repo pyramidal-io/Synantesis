@@ -222,6 +222,37 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               operation: "booking",
               action: dgettext_noop("errors", "bookings")
             ],
+
+            # The REST booking API (`Tymeslot.BookingApi`), keyed on the
+            # credential's id. Every authenticated request charges the flood
+            # cap; only a booking about to be attempted charges the create
+            # budget, so a client retrying a booking it already made spends
+            # nothing there. A booking also charges `booking_recipient`, as on
+            # the booking page.
+            booking_api_request: [
+              prefix: "booking_api_request",
+              scope: :id,
+              limit: 120,
+              window_ms: @minute,
+              operation: "booking API request",
+              log: false
+            ],
+            booking_api_create: [
+              prefix: "booking_api_create",
+              scope: :id,
+              tiers: [{"10m", 30, 10 * @minute}, {"1d", 300, @day}],
+              operation: "booking API booking"
+            ],
+            # A request whose credential is refused, by source: a guessed or
+            # stale token costs the guesser, never a working credential.
+            booking_api_auth_failure: [
+              prefix: "booking_api_auth_failure",
+              scope: :source,
+              limit: 20,
+              window_ms: 10 * @minute,
+              operation: "booking API authentication failure",
+              log: false
+            ],
             meeting_cancel: [
               prefix: "meeting_cancel",
               scope: :source,

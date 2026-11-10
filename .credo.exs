@@ -132,6 +132,8 @@
              priority: :normal,
              paths: [
                "/tymeslot/bookings/",
+               # No trailing slash: also covers `booking_api.ex` itself.
+               "/tymeslot/booking_api",
                "/tymeslot/availability/",
                "/tymeslot/security/",
                "/tymeslot/integrations/shared/oauth/",

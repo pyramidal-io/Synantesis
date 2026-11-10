@@ -78,6 +78,14 @@ defmodule Tymeslot.Bookings.Create do
   Options:
     - :with_video_room - Create with video room integration (the public
       booking page always sets it)
+    - :record - a function of the new meeting, run inside the booking
+      transaction after everything else the booking writes, returning
+      `:ok` or `{:error, reason}`; an error rolls the booking back with
+      that reason. The REST booking API records its idempotency key here
+      (`Tymeslot.BookingApi.Idempotency.complete/2`), so the booking and
+      its record commit together. Only a free one-to-one booking can carry
+      it: any other booking is refused as `:unsupported_meeting_type`
+      before anything is written.
 
   When the booking's meeting type has `payment_required: true`, the meeting
   is persisted with status `awaiting_payment`, side effects (calendar, video,
@@ -386,6 +394,12 @@ defmodule Tymeslot.Bookings.Create do
     meeting_attrs = MeetingAttributes.build(BuildParams.new(booking_data))
 
     cond do
+      # The record a caller asked for runs in the plain path's transaction
+      # only; a group seat or a paid booking would be made without it.
+      Keyword.has_key?(opts, :record) and
+          (CreateGroup.applicable?(booking_data) or paid_meeting_type?(booking_data)) ->
+        {:error, :unsupported_meeting_type}
+
       CreateGroup.applicable?(booking_data) ->
         CreateGroup.create(meeting_attrs, booking_data, opts)
 
@@ -428,13 +442,21 @@ defmodule Tymeslot.Bookings.Create do
       with {:ok, meeting} <- create_meeting(meeting_attrs),
            {:ok, _guests} <- create_guests(meeting, booking_data),
            {:ok, _result} <- schedule_calendar_job(meeting),
-           {:ok, pending} <- Activation.activate_in_transaction(meeting, opts) do
+           {:ok, pending} <- Activation.activate_in_transaction(meeting, opts),
+           :ok <- run_record(opts, meeting) do
         {meeting, pending}
       else
         {:error, reason} ->
           Repo.rollback(reason)
       end
     end)
+  end
+
+  defp run_record(opts, meeting) do
+    case Keyword.get(opts, :record) do
+      nil -> :ok
+      record when is_function(record, 1) -> record.(meeting)
+    end
   end
 
   # Persists the attendee-added guests, but only when the meeting type allows

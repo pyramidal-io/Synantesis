@@ -81,6 +81,22 @@ defmodule TymeslotWeb.Router do
     get "/oauth/callback", SlackOAuthController, :callback
   end
 
+  # The REST booking API (`Tymeslot.BookingApi`, docs/BOOKING_API.md): bearer
+  # credentials, no session or CSRF. 404 throughout while it is turned off.
+  scope "/api/v1", TymeslotWeb.BookingApi do
+    pipe_through [:api, TymeslotWeb.BookingApi.EnabledPlug, TymeslotWeb.BookingApi.AuthPlug]
+
+    get "/credential", Controller, :credential
+    get "/pages/:page_id/meeting-types", Controller, :meeting_types
+
+    get "/pages/:page_id/meeting-types/:meeting_type_id/availability",
+        Controller,
+        :availability
+
+    post "/pages/:page_id/bookings", Controller, :create_booking
+    get "/pages/:page_id/bookings/:booking_id", Controller, :show_booking
+  end
+
   # =============================================================================
   # Dev-Only Routes
   # =============================================================================

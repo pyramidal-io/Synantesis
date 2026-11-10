@@ -57,6 +57,9 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     booking_submit: {@ipv6, ["booking_submit:2001:db8:1:2::/64"]},
     booking_recipient:
       {@email, ["booking_recipient:ada@example.com:1h", "booking_recipient:ada@example.com:1d"]},
+    booking_api_request: {42, ["booking_api_request:42"]},
+    booking_api_create: {42, ["booking_api_create:42:10m", "booking_api_create:42:1d"]},
+    booking_api_auth_failure: {@ip, ["booking_api_auth_failure:203.0.113.9"]},
     meeting_cancel: {@ip, ["meeting_cancel:203.0.113.9"]},
     meeting_keep: {@ip, ["meeting_keep:203.0.113.9"]},
     meeting_approval: {@ip, ["meeting_approval:203.0.113.9"]},

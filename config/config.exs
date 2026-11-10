@@ -387,6 +387,11 @@ config :tymeslot, TymeslotWeb.Endpoint,
 # (config/runtime.exs, docs/BRANDED_DOMAINS.md).
 config :tymeslot, :brands, []
 
+# The REST booking API (`Tymeslot.BookingApi`). Off by default; production
+# turns it on with SYNANTESIS_BOOKING_API=true (config/runtime.exs,
+# docs/BOOKING_API.md).
+config :tymeslot, :booking_api, enabled: false
+
 # Configures the mailer
 config :tymeslot, Tymeslot.Mailer, adapter: Swoosh.Adapters.Local
 
@@ -478,6 +483,11 @@ config :phoenix, :json_library, Jason
 # and cannot be narrowed, so it is filtered wholesale; nothing this app logs
 # needs to read it.
 #
+# "attendee", "answers" and "guests" are the REST booking API's personal data
+# (`Tymeslot.BookingApi.BookingRequest`): the booker's name, email, message
+# and phone, their answers to the host's questions, and their guests'
+# addresses. Each is a whole object or list, filtered with everything in it.
+#
 # This lives in compile-time config rather than runtime.exs so it holds at every
 # log level and in every environment. Production pins the level to :info, where
 # the "Parameters:" line is not emitted at all, but dev runs at :debug and a
@@ -490,7 +500,10 @@ config :phoenix, :filter_parameters, [
   "api_key",
   "webhook_url",
   "custom_meeting_url",
-  "value"
+  "value",
+  "attendee",
+  "answers",
+  "guests"
 ]
 
 # Precompressed siblings written by `mix phx.digest`, replacing the stock
