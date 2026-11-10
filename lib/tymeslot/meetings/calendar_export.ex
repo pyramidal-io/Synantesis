@@ -7,6 +7,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
   """
 
   alias Tymeslot.Bookings.BookingTitle
+  alias Tymeslot.Brands
   alias Tymeslot.Integrations.Calendar.IcsGenerator
   alias Tymeslot.Meetings.MeetingAccess
   alias Tymeslot.Meetings.MeetingSchema
@@ -98,7 +99,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
   def for_booker(meeting) do
     case SeatView.participant_id(meeting) do
       nil -> meeting_calendar(meeting)
-      participant_id -> seat_calendar(participant_id)
+      participant_id -> seat_calendar(participant_id, Brands.origin_for(meeting))
     end
   end
 
@@ -109,10 +110,10 @@ defmodule Tymeslot.Meetings.CalendarExport do
   defp meeting_calendar(%{uid: uid}) when is_binary(uid), do: {:meeting, uid}
   defp meeting_calendar(_meeting), do: :none
 
-  defp seat_calendar(participant_id) do
+  defp seat_calendar(participant_id, origin) do
     case ParticipantQueries.get(participant_id) do
       {:ok, %ParticipantSchema{management_token: token}} when is_binary(token) ->
-        {:seat, Recipient.seat_calendar_url(token)}
+        {:seat, Recipient.seat_calendar_url(token, origin)}
 
       _gone ->
         :none

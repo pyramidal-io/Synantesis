@@ -113,6 +113,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           visitor_hash: String.t() | nil,
           invitee_data_erased_at: DateTime.t() | nil,
           booking_page_id: integer() | nil,
+          brand_key: String.t() | nil,
           booking_page: any() | Ecto.Association.NotLoaded.t() | nil,
           organizer_user: any() | Ecto.Association.NotLoaded.t() | nil,
           calendar_integration: any() | Ecto.Association.NotLoaded.t() | nil,
@@ -357,6 +358,11 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # direct link under it, or a booking that came through no page at all.
     # Deleting the page nils it (`on_delete: :nilify_all`).
     belongs_to(:booking_page, Tymeslot.BookingPages.BookingPageSchema, type: :id)
+    # The brand the booking was made under (`Tymeslot.Brands`): the key of a
+    # configured branded domain, nil for the canonical host. Not a reference,
+    # so it outlives the page, and the booking's links and mail follow the
+    # brand as it is configured when they are built.
+    field(:brand_key, :string)
 
     # Stamped once the retention purge has removed everything the invitees
     # gave, so the purge passes over the meeting from then on. See
@@ -451,7 +457,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :tracking_params,
     :visitor_hash,
     :managed_by_host,
-    :booking_page_id
+    :booking_page_id,
+    :brand_key
   ]
 
   @group_required_fields [

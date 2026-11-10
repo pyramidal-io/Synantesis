@@ -22,6 +22,7 @@ defmodule Tymeslot.Meetings.Recipient do
   It is a view, not a row, and is never written back.
   """
 
+  alias Tymeslot.Brands
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -128,10 +129,10 @@ defmodule Tymeslot.Meetings.Recipient do
   def as_seen_by(%MeetingSchema{} = meeting, %__MODULE__{kind: :attendee}), do: meeting
 
   def as_seen_by(%MeetingSchema{} = meeting, %__MODULE__{kind: :participant} = recipient),
-    do: struct!(meeting, overlay(recipient))
+    do: struct!(meeting, overlay(recipient, Brands.origin_for(meeting)))
 
-  defp overlay(recipient) do
-    urls = seat_urls(recipient.management_token)
+  defp overlay(recipient, origin) do
+    urls = seat_urls(recipient.management_token, origin)
 
     %{
       attendee_name: recipient.name,
@@ -173,20 +174,23 @@ defmodule Tymeslot.Meetings.Recipient do
   @doc """
   The public URL of a seat's own calendar file
   (`Tymeslot.Meetings.seat_calendar_export/1`), beside the seat-management
-  links its participant's emails carry.
+  links its participant's emails carry, on `origin`: the meeting's brand's
+  (`Tymeslot.Brands.origin_for/1`), by default the canonical one.
   """
-  @spec seat_calendar_url(String.t()) :: String.t()
-  def seat_calendar_url(token) when is_binary(token), do: seat_url(token, "calendar.ics")
+  @spec seat_calendar_url(String.t(), String.t()) :: String.t()
+  def seat_calendar_url(token, origin \\ UrlBuilder.base_url()) when is_binary(token),
+    do: seat_url(token, "calendar.ics", origin)
 
-  # The public seat-management links carried by a participant's own emails.
-  defp seat_urls(token) when is_binary(token) do
+  # The public seat-management links carried by a participant's own emails,
+  # on the origin of the meeting's brand.
+  defp seat_urls(token, origin) when is_binary(token) do
     %{
-      cancel_url: seat_url(token, "cancel"),
-      reschedule_url: seat_url(token, "reschedule")
+      cancel_url: seat_url(token, "cancel", origin),
+      reschedule_url: seat_url(token, "reschedule", origin)
     }
   end
 
-  defp seat_url(token, action), do: UrlBuilder.base_url() <> "/seat/#{token}/#{action}"
+  defp seat_url(token, action, origin), do: origin <> "/seat/#{token}/#{action}"
 
   defp attendee_recipients(%MeetingSchema{attendee_email: email}) when email in [nil, ""], do: []
 

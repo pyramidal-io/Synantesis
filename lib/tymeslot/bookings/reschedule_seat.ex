@@ -360,8 +360,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   defp handle_move({:ok, booked}, old_meeting, participant),
     do: after_commit(old_meeting, participant, booked)
 
+  # A session of another brand (`Tymeslot.Brands`) is as closed to the seat
+  # as a full one.
   defp handle_move({:error, reason}, old_meeting, participant)
-       when reason in [:slot_full, :time_conflict],
+       when reason in [:slot_full, :time_conflict, :slot_held_by_other_brand],
        do: log_and_bounce(old_meeting, participant, reason, :slot_taken)
 
   defp handle_move({:error, :already_cancelled}, old_meeting, participant) do
@@ -440,7 +442,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
       organizer_user_id: old_meeting.organizer_user_id,
       meeting_type_id: old_meeting.meeting_type_id,
       attendee_locale: participant.locale,
-      custom_field_answers: participant.custom_field_answers
+      custom_field_answers: participant.custom_field_answers,
+      # A moved seat stays under the brand it was booked under, so it joins
+      # (or starts) a session of that brand alone (`GroupScheduling`).
+      brand_key: old_meeting.brand_key
     }
     |> MeetingAttributes.build()
     |> SeatEffects.slot_attrs(old_meeting.title)

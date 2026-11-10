@@ -9,6 +9,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   alias Tymeslot.BookingPages.BookedThrough
   alias Tymeslot.Bookings.BookingTitle
   alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Brands
   alias Tymeslot.Emails.HostClock
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.BookingRequestLocation
@@ -341,14 +342,19 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       cancel_url: links.cancel_url,
       # The host's public booking page, resolved at send time rather than read
       # from the meeting row: the booking page the meeting came through while
-      # that page exists, else the host's current username.
+      # that page exists, else the host's current username; on the host of
+      # the brand the booking was made under while the page is the brand's.
       booking_url:
-        UrlBuilder.booking_url(
+        Brands.booking_url(
+          meeting,
           BookingPages.address_for_meeting(
             meeting,
             organizer_profile && organizer_profile.username
           )
         ),
+      # Where the booker's links of this booking point (`Tymeslot.Brands`),
+      # for the links built from the payload, such as a guest's RSVP links.
+      brand_origin: Brands.origin_for(meeting),
       meeting_url: meeting.meeting_url,
       organizer_video_url: meeting.organizer_video_url,
       attendee_video_url: meeting.attendee_video_url,

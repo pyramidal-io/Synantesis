@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   alias Tymeslot.Bookings.BookingTitle
   alias Tymeslot.Bookings.BuildParams
   alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Brands
   alias Tymeslot.Clock
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
@@ -78,7 +79,8 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
           required(:referrer_host) => String.t() | nil,
           required(:tracking_params) => map(),
           required(:visitor_hash) => String.t() | nil,
-          required(:booking_page_id) => integer() | nil
+          required(:booking_page_id) => integer() | nil,
+          required(:brand_key) => String.t() | nil
         }
 
   @doc """
@@ -148,7 +150,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
     |> Map.merge(attendee_attributes(params, user_timezone))
     |> Map.merge(location_attributes(meeting_type_record, params, video_integration_id))
     |> Map.merge(source_attribution(params))
-    |> Map.merge(build_meeting_action_urls(meeting_uid, org_username))
+    |> Map.merge(build_meeting_action_urls(meeting_uid, org_username, params.brand_key))
   end
 
   # What the booking copies from its meeting type, with the defaults for a
@@ -222,7 +224,8 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
 
   # Where the booking came from: the UTM parameters and referrer captured on the
   # booking page, the cookieless key joining it to that page view in analytics,
-  # and the booking page itself. Grouped so the attributes map states the booking.
+  # the booking page itself, and the branded domain it was made on. Grouped so
+  # the attributes map states the booking.
   defp source_attribution(%BuildParams{} = params) do
     %{
       utm_source: params.utm_source,
@@ -233,7 +236,8 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
       referrer_host: params.referrer_host,
       tracking_params: params.tracking_params,
       visitor_hash: params.visitor_hash,
-      booking_page_id: params.booking_page_id
+      booking_page_id: params.booking_page_id,
+      brand_key: params.brand_key
     }
   end
 
@@ -309,9 +313,9 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   # A booking-time copy of the action links, kept on the row for readers of
   # the stored columns. Anything shown to a person builds them afresh with
   # `MeetingLinks.for_meeting/1`, since this copy goes stale.
-  defp build_meeting_action_urls(meeting_uid, org_username) do
+  defp build_meeting_action_urls(meeting_uid, org_username, brand_key) do
     org_username
-    |> MeetingLinks.build(meeting_uid)
+    |> MeetingLinks.build(meeting_uid, Brands.origin_for(brand_key))
     |> Map.put(:meeting_url, nil)
   end
 

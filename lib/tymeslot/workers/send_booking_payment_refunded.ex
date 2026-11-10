@@ -33,7 +33,9 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   require Logger
 
   alias Tymeslot.Bookings.BookingTitle
+  alias Tymeslot.Brands.Delivery, as: BrandDelivery
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.Emails.Sender
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded.RefundContext
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
@@ -84,7 +86,17 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
     {:discard, "missing booking_payment_id"}
   end
 
+  # The notice is a booking's mail: it goes out under the brand the booking
+  # was made under (`Tymeslot.Brands.Delivery`), and waits while that brand
+  # cannot send rather than go out under the instance's identity.
   defp send_email(payment, job) do
+    case BrandDelivery.sender_for_meeting_id(payment.meeting_id) do
+      {:ok, sender} -> Sender.with_sender(sender, fn -> send_built(payment, job) end)
+      {:error, reason} -> BrandDelivery.hold(reason, job, "refund email")
+    end
+  end
+
+  defp send_built(payment, job) do
     case build_context(payment) do
       {:ok, context} ->
         DeliveryClaims.once(job, "refund_email", fn -> deliver(context, payment, job) end)

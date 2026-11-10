@@ -51,7 +51,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     user_registered_hook_failed: %{category: "System", severity: :error},
     group_meeting_release_failed: %{category: "Booking", severity: :error},
     upload_delete_failed: %{category: "System", severity: :warning},
-    account_files_delete_failed: %{category: "Account", severity: :error}
+    account_files_delete_failed: %{category: "Account", severity: :error},
+    brand_sender_unavailable: %{category: "Email", severity: :error}
   }
 
   @doc "Returns the full registry map for enumeration and lookup."
@@ -259,6 +260,10 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
   def dedup_key(:stripe_webhook_secret_missing, metadata) do
     "stripe_webhook_secret_missing:#{Map.get(metadata, :env_var)}"
   end
+
+  # Every held job of one brand is the same incident, whichever booking it is.
+  def dedup_key(:brand_sender_unavailable, metadata),
+    do: "brand_sender_unavailable:#{Map.get(metadata, :brand_key, "unknown")}"
 
   def dedup_key(type, metadata), do: format_message(type, metadata)
 
@@ -600,6 +605,15 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
 
     "Uploaded files of deleted profile #{profile_id} could not be removed after every retry; " <>
       "delete #{paths} by hand (#{reason_text(metadata)})"
+  end
+
+  # A branded booking's mail is held, not sent under another identity, until
+  # the brand's configuration or verification is fixed (`Tymeslot.Brands`).
+  def format_message(:brand_sender_unavailable, metadata) do
+    brand = Map.get(metadata, :brand_key, "unknown")
+
+    "Mail for bookings of brand #{brand} is held: #{Map.get(metadata, :summary)}. " <>
+      "Fix the brand's configuration or verify it (docs/BRANDED_DOMAINS.md)"
   end
 
   def format_message(type, _metadata) do

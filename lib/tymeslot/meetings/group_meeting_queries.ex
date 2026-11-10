@@ -17,6 +17,18 @@ defmodule Tymeslot.Meetings.GroupMeetingQueries do
   alias Tymeslot.Repo
 
   @doc """
+  Gives a group meeting the brand its first seat was booked under
+  (`Tymeslot.Brands`): a planned session, which its host created under no
+  brand. Called inside the seat transaction, on the row it locked.
+  """
+  @spec put_brand_key!(Meeting.t(), String.t()) :: Meeting.t()
+  def put_brand_key!(%Meeting{} = meeting, brand_key) when is_binary(brand_key) do
+    meeting
+    |> Changeset.change(brand_key: brand_key)
+    |> Repo.update!()
+  end
+
+  @doc """
   Fetches the live group meeting for a meeting type at an exact start time,
   locking the row `FOR UPDATE`.
 

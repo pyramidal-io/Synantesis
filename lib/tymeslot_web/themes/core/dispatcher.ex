@@ -10,6 +10,8 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Infrastructure.ErrorTracking
+  alias TymeslotWeb.BrandScope
+  alias TymeslotWeb.Live.Scheduling.BrandPage
   alias TymeslotWeb.Live.Scheduling.OrganizerHelpers
   alias TymeslotWeb.Live.Scheduling.PageAddress
 
@@ -25,6 +27,9 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
   alias TymeslotWeb.Themes.Shared.{EventHandlers, LocaleHandler, PathHandlers}
 
   require Logger
+
+  # The public booking flow's actions, as `PageAddress` settles them.
+  @scheduling_actions [:overview, :schedule, :booking, :confirmation]
 
   @impl Phoenix.LiveView
   def mount(params, session, socket) do
@@ -53,16 +58,45 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
 
       case socket.assigns do
         %{organizer_profile: %{} = profile} ->
-          MountHelpers.mount_with_profile(profile, params, session, socket, &delegate_to_theme/3)
+          mount_at_brand(profile, params, session, socket)
 
         %{error: error} ->
           {:ok, assign(socket, :error, error)}
 
         _no_profile ->
-          MountHelpers.mount_without_profile(params, session, socket, &delegate_to_theme/3)
+          if BrandScope.brand(socket),
+            do: raise(TymeslotWeb.NotFoundError, "No such organiser on this host"),
+            else:
+              MountHelpers.mount_without_profile(params, session, socket, &delegate_to_theme/3)
       end
     else
       MountHelpers.mount_without_profile(params, session, socket, &delegate_to_theme/3)
+    end
+  end
+
+  # The booking flow is held to the host its page belongs on (`BrandPage`):
+  # a brand's host shows its brand's page alone, and the canonical host
+  # hands a brand's page to the brand's host. Meeting management and poll
+  # voting are not the flow; `BrandHook` holds them to the brand's bookings.
+  defp mount_at_brand(profile, params, session, socket) do
+    action = socket.assigns[:live_action]
+
+    if action in @scheduling_actions do
+      case BrandPage.check(BrandScope.brand(socket), profile, params, action) do
+        :ok ->
+          MountHelpers.mount_with_profile(profile, params, session, socket, &delegate_to_theme/3)
+
+        {:redirect, path} ->
+          {:ok, redirect(socket, to: path)}
+
+        {:redirect_external, url} ->
+          {:ok, redirect(socket, external: url)}
+
+        :not_found ->
+          raise TymeslotWeb.NotFoundError, "No such booking page on this host"
+      end
+    else
+      MountHelpers.mount_with_profile(profile, params, session, socket, &delegate_to_theme/3)
     end
   end
 
@@ -78,6 +112,24 @@ defmodule TymeslotWeb.Themes.Core.Dispatcher do
         url
       )
 
+    # A patch keeps the view mounted for its first address, so one that moved
+    # to another address would skip the host's page check: mount it again.
+    if action in @scheduling_actions and
+         BrandPage.moved?(url, socket.assigns[:username_context]) do
+      {:noreply, push_navigate(socket, to: path_with_query(url))}
+    else
+      handle_settled_params(params, action, url, socket)
+    end
+  end
+
+  defp path_with_query(url) do
+    case URI.parse(url) do
+      %URI{path: path, query: nil} -> path || "/"
+      %URI{path: path, query: query} -> (path || "/") <> "?" <> query
+    end
+  end
+
+  defp handle_settled_params(params, action, url, socket) do
     socket = assign(socket, :live_action, action)
 
     # Track the request path so the root layout can build the canonical/og:url

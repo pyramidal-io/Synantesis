@@ -17,6 +17,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
 
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.BookingPages
+  alias Tymeslot.Brands
   alias Tymeslot.Features
 
   alias Tymeslot.MeetingPayments.{
@@ -31,7 +32,6 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
   alias Tymeslot.Themes.Catalog, as: ThemeCatalog
-  alias TymeslotWeb.Endpoint
 
   @session_expiry_seconds 30 * 60
 
@@ -118,8 +118,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
         mt,
         account,
         fee,
-        success_url(slug, meeting.id),
-        cancel_url(slug, meeting.id),
+        success_url(slug, meeting),
+        cancel_url(slug, meeting),
         account.default_currency
       ),
       connect_account: account.stripe_account_id,
@@ -288,12 +288,14 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     }
   end
 
-  defp success_url(theme_slug, meeting_id) do
-    "#{Endpoint.url()}/themes/#{theme_slug}/payment-processing/#{meeting_id}"
+  # The booker returns to the host they booked on: the booking's brand's
+  # (`Tymeslot.Brands`), or the canonical one.
+  defp success_url(theme_slug, meeting) do
+    "#{Brands.origin_for(meeting)}/themes/#{theme_slug}/payment-processing/#{meeting.id}"
   end
 
-  defp cancel_url(theme_slug, meeting_id) do
-    "#{Endpoint.url()}/themes/#{theme_slug}/payment-cancelled/#{meeting_id}"
+  defp cancel_url(theme_slug, meeting) do
+    "#{Brands.origin_for(meeting)}/themes/#{theme_slug}/payment-cancelled/#{meeting.id}"
   end
 
   @doc """

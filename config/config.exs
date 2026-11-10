@@ -382,6 +382,11 @@ config :tymeslot, TymeslotWeb.Endpoint,
   ],
   pubsub_server: Tymeslot.PubSub
 
+# Branded booking domains (`Tymeslot.Brands`). None by default: one host
+# serves everything. Production reads them from SYNANTESIS_BRANDS_FILE
+# (config/runtime.exs, docs/BRANDED_DOMAINS.md).
+config :tymeslot, :brands, []
+
 # Configures the mailer
 config :tymeslot, Tymeslot.Mailer, adapter: Swoosh.Adapters.Local
 

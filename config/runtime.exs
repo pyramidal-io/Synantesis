@@ -253,6 +253,34 @@ if config_env() == :prod do
   #   - Specific interface: LISTEN_IP=192.168.1.100 or LISTEN_IP=fe80::1
   listen_ip = System.get_env("LISTEN_IP") || "::"
 
+  # Branded booking domains (docs/BRANDED_DOMAINS.md): the JSON file
+  # SYNANTESIS_BRANDS_FILE names. Unset, the instance serves one host, as
+  # it always did. A file that cannot be read or is invalid stops the boot.
+  # PHX_HOST stays the canonical host for the dashboard, sign-in and OAuth;
+  # a brand's host must be served over HTTPS.
+  brands =
+    case System.get_env("SYNANTESIS_BRANDS_FILE") do
+      path when path in [nil, ""] ->
+        []
+
+      path ->
+        if url_scheme != "https",
+          do: raise("SYNANTESIS_BRANDS_FILE needs URL_SCHEME=https: brands are served over HTTPS")
+
+        path |> File.read!() |> Tymeslot.Brands.Config.load!(host)
+    end
+
+  config :tymeslot, :brands, brands
+
+  # With brands, a LiveView socket may also come from a verified brand's
+  # HTTPS origin (`TymeslotWeb.BrandOrigins`).
+  check_origin_config =
+    if brands == [],
+      do: check_origin_config,
+      else:
+        {TymeslotWeb.BrandOrigins, :allowed?,
+         [TymeslotWeb.BrandOrigins.validate!(check_origin_config)]}
+
   config :tymeslot, TymeslotWeb.Endpoint,
     url: [host: host, port: url_port, scheme: url_scheme],
     http: [

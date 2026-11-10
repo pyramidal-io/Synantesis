@@ -94,6 +94,14 @@ defmodule TymeslotWeb.Live.Scheduling.PageAddress do
   def address(%{"username" => username}) when is_binary(username), do: username
   def address(_params), do: nil
 
+  @doc """
+  The path, with its query, of settled `params` and `action`: where the same
+  step of the flow is on another host (`TymeslotWeb.Live.Scheduling.BrandPage`).
+  """
+  @spec path_for(map(), atom()) :: String.t()
+  def path_for(%{"username" => username} = params, action) when is_binary(username),
+    do: path(params, action, username)
+
   # The segment that may be a page: the page route's own, or the `x` of
   # `/<username>/<x>` and `/<username>/<x>/book`.
   defp candidate(%{"page" => page}, _action) when is_binary(page), do: page

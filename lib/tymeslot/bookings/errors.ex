@@ -76,7 +76,15 @@ defmodule Tymeslot.Bookings.Errors do
     validation_error: :booking_failed,
     payments_unavailable: :payments_unavailable,
     host_not_found: :host_not_found,
-    host_missing: :host_not_found
+    host_missing: :host_not_found,
+    # A brand's booking whose page is no longer the brand's (the operator
+    # changed the brand while the booker was on the form).
+    brand_page_mismatch: :booking_failed,
+    # A group type offered under a brand and elsewhere (`Tymeslot.Brands`):
+    # the brand's page cannot take it, as if it no longer offered it.
+    group_type_shared_across_brands: :meeting_type_inactive,
+    # A group session already started under another brand.
+    slot_held_by_other_brand: :slot_taken
   }
 
   # `Tymeslot.Bookings.ScheduleCheck` is shared by `Create` and `Reschedule`,

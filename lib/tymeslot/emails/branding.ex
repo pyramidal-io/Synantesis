@@ -28,6 +28,8 @@ defmodule Tymeslot.Emails.Branding do
   """
 
   alias Tymeslot.AppSettings
+  alias Tymeslot.Brands.Brand
+  alias Tymeslot.Emails.Sender
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Media.MediaValidator
   alias Tymeslot.Media.Uploads
@@ -66,9 +68,16 @@ defmodule Tymeslot.Emails.Branding do
   preview line, the document title, and the organiser strip's fallback title.
 
   Never returns nil — an instance that has not set one gets "Synantesis".
+  The mail of a booking made under a branded domain names that brand
+  instead (`Tymeslot.Emails.Sender`).
   """
   @spec brand_name() :: String.t()
-  def brand_name, do: AppSettings.get(:email_brand_name)
+  def brand_name do
+    case Sender.current_brand() do
+      %Brand{name: name} -> name
+      nil -> AppSettings.get(:email_brand_name)
+    end
+  end
 
   @doc """
   The configured brand accent as a normalised hex string, or `nil` when the
