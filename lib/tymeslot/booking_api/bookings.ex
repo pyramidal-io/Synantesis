@@ -33,8 +33,13 @@ defmodule Tymeslot.BookingApi.Bookings do
 
   @operation "bookings:create"
 
-  @typedoc "A booking as the API returns it: its API id and its meeting."
-  @type booking :: %{id: Ecto.UUID.t(), meeting: MeetingSchema.t()}
+  @typedoc """
+  A booking as the API returns it: its API id, its meeting, and whether the
+  credential asking made it (`own?`). Only the credential that made a
+  booking is shown what lets someone act as its booker
+  (`TymeslotWeb.BookingApi.JSON.booking/2`).
+  """
+  @type booking :: %{id: Ecto.UUID.t(), meeting: MeetingSchema.t(), own?: boolean()}
 
   @type create_error ::
           :not_found
@@ -62,24 +67,29 @@ defmodule Tymeslot.BookingApi.Bookings do
       {:replay, row} -> replay(row)
       {:error, :key_reused} -> {:error, :idempotency_key_reused}
       {:error, {:in_progress, seconds}} -> {:error, {:idempotency_key_in_use, seconds}}
-      {:claimed, claim} -> book_under(scope, claim, request)
+      {:claimed, claim} -> book_under(scope, key, claim, request)
     end
   end
 
-  @doc "The booking `id` made through the API on `scope`'s page, or `:not_found`."
+  @doc """
+  The booking `id` made through the API on `scope`'s page, by any of its
+  owner's credentials for the page, or `:not_found`.
+  """
   @spec get(Scope.t(), String.t()) :: {:ok, booking()} | {:error, :not_found}
   def get(%Scope{} = scope, id) when is_binary(id) do
     with %RequestSchema{} = row <- Idempotency.completed(scope, @operation, id),
          {:ok, meeting} <- meeting(row, Scope.owner_id(scope)) do
-      {:ok, %{id: row.id, meeting: meeting}}
+      {:ok, %{id: row.id, meeting: meeting, own?: row.credential_id == scope.credential.id}}
     else
       _missing -> {:error, :not_found}
     end
   end
 
+  # A key is scoped to one credential, so a replay is always the asking
+  # credential's own booking.
   defp replay(%RequestSchema{} = row) do
     case MeetingQueries.get_meeting(row.meeting_id) do
-      {:ok, meeting} -> {:ok, :replayed, %{id: row.id, meeting: meeting}}
+      {:ok, meeting} -> {:ok, :replayed, %{id: row.id, meeting: meeting, own?: true}}
       {:error, :not_found} -> {:error, :not_found}
     end
   end
@@ -91,27 +101,35 @@ defmodule Tymeslot.BookingApi.Bookings do
     end
   end
 
-  # The claim is given back on every path that made no booking, raised
-  # errors included, so the key's next request runs again rather than
-  # waiting out the lease. A booking that committed has completed the claim,
-  # which `release/1` then leaves alone.
-  defp book_under(scope, claim, request) do
+  # The claim is given back on every path that made no booking, raises,
+  # exits and throws included, so the key's next request runs again rather
+  # than waiting out the lease. A booking that committed has completed the
+  # claim, which `release/1` then leaves alone.
+  #
+  # A request that outran its lease can fail because the request that took
+  # its key over booked the slot: the key then has a booking, and this
+  # request answers with it rather than with the failure.
+  defp book_under(scope, key, claim, request) do
     result =
       try do
         book(scope, claim, request)
-      rescue
-        error ->
+      catch
+        kind, reason ->
           Idempotency.release(claim)
-          reraise error, __STACKTRACE__
+          :erlang.raise(kind, reason, __STACKTRACE__)
       end
 
     case result do
       {:ok, meeting} ->
-        {:ok, :created, %{id: claim.id, meeting: meeting}}
+        {:ok, :created, %{id: claim.id, meeting: meeting, own?: true}}
 
       {:error, _reason} = error ->
         Idempotency.release(claim)
-        error
+
+        case Idempotency.completed_key(scope, @operation, key) do
+          %RequestSchema{} = row -> replay(row)
+          nil -> error
+        end
     end
   end
 

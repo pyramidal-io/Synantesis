@@ -134,19 +134,23 @@ present only where the table says so.
 | 422 | `unsupported_meeting_type` | The type is paid or a group type | `reason`: `paid`, `group` or `changed` |
 | 422 | `idempotency_key_reused` | The key was used with a different request | |
 | 429 | `rate_limited` | Too many requests. Has `Retry-After`. | |
-| 500 | `booking_failed` | An unexpected failure. Nothing was booked. | |
+| 500 | `booking_failed` | An unexpected failure. Retry with the same key: if the booking was made, the retry returns it. | |
 | 503 | `availability_unverifiable` | The host's calendars cannot be read now. Has `Retry-After`. Nothing was booked. | |
 | 503 | `host_calendar_disconnected` | A host calendar needs to be reconnected. Nothing was booked. | |
 
-`not_offered` means that no free time starts at that instant. This includes
-an instant with seconds, and the second pass through an hour that repeats
-when the clocks go back (see "Daylight saving time").
+`not_offered` means that no wall-clock time in `timezone` names that instant:
+an instant with seconds, or the second pass through an hour that repeats when
+the clocks go back (see "Daylight saving time"). `taken` means the host's
+schedule does not offer the time now: someone booked it, or it is not on the
+schedule's grid. Either way, read the availability again and pick a listed
+slot.
 
 ## Rate limits
 
 | Limit | Budget |
 |---|---|
 | Requests per credential | 120 a minute |
+| Availability requests per credential | 20 a minute (each one reads the host's calendars afresh) |
 | New bookings per credential | 30 in 10 minutes, 300 a day |
 | New bookings per attendee email | 5 an hour, 20 a day (the booking page's own limit) |
 | Refused tokens per client address | 20 in 10 minutes |
@@ -343,7 +347,11 @@ The booking as it is now.
 - `links` are the booker's own links, the same ones their confirmation email
   carries. Anyone who has them can cancel or move the booking. Treat them as
   secrets: give them only to the booker.
-- No attendee or host data is returned.
+- `links` and `location.display` are returned only to the credential that
+  made the booking. `location.display` can hold the booker's phone number.
+  Another credential of the page, such as a read-only status reader or a
+  credential that replaced a revoked one, reads both as `null`.
+- No other attendee data and no host data is returned.
 
 `status` is one of:
 
@@ -371,15 +379,18 @@ again only to retry that booking.
 - A retry with the same key and an equivalent body returns the original
   booking: `201`, the same `id`, `Idempotent-Replayed: true`. It books
   nothing and sends nothing. The body shows the booking as it is now. Key
-  order and the offset `start` is written in do not matter.
+  order, the offset `start` is written in, and the case and order of
+  `guests` do not matter. Leaving out `duration_minutes` and sending the
+  type's default length are different bodies.
 - The same key with a different body is `422 idempotency_key_reused`.
 - While the first request with a key is still running, a retry is
   `409 idempotency_key_in_use` with `Retry-After`. Retry after that time.
 - A request that fails without booking (any `4xx` or `5xx` above) gives its
   key back, so a retry with the same key runs again.
 - The booking and its key are written in one database transaction. A
-  request that times out on your side either booked (a retry replays it) or
-  did not (a retry books). It never books twice.
+  request that times out on your side, or answers `5xx`, either booked (a
+  retry replays it) or did not (a retry books). It never books twice. After
+  a timeout or a `5xx`, always retry with the same key.
 - A request that died on the server (a crash or a restart) holds its key
   for up to two minutes. After that, a retry takes the key over and runs.
 
@@ -415,10 +426,10 @@ it.
 
 - Tokens are never stored or logged. Requests are logged by path; the path
   holds no token and no meeting uid.
-- The request parameters `attendee`, `answers` and `guests` are filtered
-  from Phoenix's parameter log.
+- The request parameters `attendee`, `answers`, `guests` and `phone` are
+  filtered from Phoenix's parameter log.
 - The API's own log lines name the credential id and the booking id, never
-  the attendee.
+  the attendee. A request refused by a rate limit is not logged.
 
 ## Roll back
 

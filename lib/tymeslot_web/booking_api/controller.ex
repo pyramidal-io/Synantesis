@@ -20,6 +20,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
   alias Tymeslot.BookingApi.Catalog
   alias Tymeslot.BookingApi.Slots
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Timezones
   alias TymeslotWeb.BookingApi.AuthPlug
   alias TymeslotWeb.BookingApi.Errors
@@ -57,6 +58,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
     with {:ok, meeting_type} <- fetch_meeting_type(scope, params["meeting_type_id"]),
          :ok <- supported(meeting_type),
          {:ok, query} <- availability_query(params, meeting_type),
+         :ok <- availability_budget(scope),
          {:ok, slots} <-
            Slots.list(scope, meeting_type, query.from, query.to, query.timezone, query.duration) do
       json(
@@ -84,8 +86,12 @@ defmodule TymeslotWeb.BookingApi.Controller do
          {:ok, key} <- idempotency_key(conn),
          {:ok, request} <- parse_body(conn.body_params),
          {:ok, outcome, booking} <- Bookings.create(scope, key, request) do
-      if outcome == :created,
-        do: Logger.info("Booking API booking created", booking_api_booking_id: booking.id)
+      if outcome == :created do
+        Logger.info("Booking API booking created",
+          booking_api_booking_id: booking.id,
+          booking_api_credential_id: scope.credential.id
+        )
+      end
 
       conn
       |> put_resp_header("idempotent-replayed", to_string(outcome == :replayed))
@@ -136,6 +142,16 @@ defmodule TymeslotWeb.BookingApi.Controller do
       {:ok, meeting_type}
     else
       _missing -> {:error, :not_found}
+    end
+  end
+
+  # A range reads the host's calendars afresh, so it has a smaller budget
+  # than the credential's other requests: one client cannot spend the
+  # host's calendar provider quota the public booking page relies on.
+  defp availability_budget(scope) do
+    case RateLimiter.check(:booking_api_availability, scope.credential.id) do
+      :ok -> :ok
+      {:error, :rate_limited, _message} -> {:error, :availability_rate_limited}
     end
   end
 
@@ -332,6 +348,12 @@ defmodule TymeslotWeb.BookingApi.Controller do
     )
   end
 
+  defp error(conn, :availability_rate_limited) do
+    Errors.send_error(conn, 429, "rate_limited", "Too many availability requests.",
+      retry_after: 60
+    )
+  end
+
   defp error(conn, {:rate_limited, _message}) do
     Errors.send_error(conn, 429, "rate_limited", "Too many bookings. Try again later.",
       retry_after: 600
@@ -359,7 +381,11 @@ defmodule TymeslotWeb.BookingApi.Controller do
   end
 
   defp error(conn, reason) do
-    Logger.error("Booking API request failed", reason: LogFormat.reason(reason))
+    Logger.error("Booking API request failed",
+      reason: LogFormat.reason(reason),
+      booking_api_credential_id: conn.assigns[AuthPlug.scope_key()].credential.id
+    )
+
     Errors.send_error(conn, 500, "booking_failed", "The booking could not be made.")
   end
 end

@@ -483,10 +483,11 @@ config :phoenix, :json_library, Jason
 # and cannot be narrowed, so it is filtered wholesale; nothing this app logs
 # needs to read it.
 #
-# "attendee", "answers" and "guests" are the REST booking API's personal data
-# (`Tymeslot.BookingApi.BookingRequest`): the booker's name, email, message
-# and phone, their answers to the host's questions, and their guests'
-# addresses. Each is a whole object or list, filtered with everything in it.
+# "attendee", "answers", "guests" and "phone" are the REST booking API's
+# personal data (`Tymeslot.BookingApi.BookingRequest`): the booker's name,
+# email and message, their answers to the host's questions, their guests'
+# addresses, and the number a phone location asks for (`location.phone`).
+# The first three are a whole object or list, filtered with everything in it.
 #
 # This lives in compile-time config rather than runtime.exs so it holds at every
 # log level and in every environment. Production pins the level to :info, where
@@ -503,7 +504,8 @@ config :phoenix, :filter_parameters, [
   "value",
   "attendee",
   "answers",
-  "guests"
+  "guests",
+  "phone"
 ]
 
 # Precompressed siblings written by `mix phx.digest`, replacing the stock

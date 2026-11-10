@@ -137,6 +137,25 @@ defmodule TymeslotWeb.BookingApi.CatalogTest do
                json_response(conn, 422)
     end
 
+    test "has its own per-credential budget, since each range reads the calendars", ctx do
+      date = Date.to_iso8601(ctx.date)
+      query = %{from: date, to: date, timezone: zone()}
+
+      for _request <- 1..20 do
+        assert json_response(availability(ctx, ctx.type.id, query), 200)
+      end
+
+      conn = availability(ctx, ctx.type.id, query)
+      assert error_code(conn, 429) == "rate_limited"
+      assert get_resp_header(conn, "retry-after") == ["60"]
+
+      # The credential's other requests are not held up by it.
+      assert ctx.conn
+             |> api(ctx.token)
+             |> get("/api/v1/pages/#{ctx.page.id}/meeting-types")
+             |> json_response(200)
+    end
+
     test "answers only for the page's own supported types", ctx do
       date = Date.to_iso8601(ctx.date)
       foreign = insert(:meeting_type, is_active: true)

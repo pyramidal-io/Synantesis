@@ -102,10 +102,19 @@ defmodule Tymeslot.BookingApi.BookingRequest do
       ["attendee", canonical(request.attendee)],
       ["location", canonical(request.location)],
       ["answers", canonical(request.answers)],
-      ["guests", request.guests]
+      ["guests", canonical_guests(request.guests)]
     ]
 
     :crypto.hash(:sha256, Jason.encode!(canonical))
+  end
+
+  # Guests are invited by address, whatever the case or order they were
+  # listed in (`Tymeslot.Meetings.Guests.sanitize_emails/3`).
+  defp canonical_guests(guests) do
+    guests
+    |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   # Maps become key-sorted pairs, recursively, so key order cannot change

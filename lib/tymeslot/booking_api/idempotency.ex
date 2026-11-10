@@ -161,6 +161,16 @@ defmodule Tymeslot.BookingApi.Idempotency do
     end
   end
 
+  @doc """
+  The completed record of `key` for `operation` on `scope`'s credential and
+  page, or nil: whether some request, this one or one that took its claim
+  over, made the key's booking.
+  """
+  @spec completed_key(Scope.t(), String.t(), String.t()) :: RequestSchema.t() | nil
+  def completed_key(%Scope{} = scope, operation, key) when is_binary(key) do
+    RequestQueries.completed_by_key(scope.credential.id, scope.page.id, operation, key)
+  end
+
   defp new_token, do: :crypto.strong_rand_bytes(16)
 
   defp lease_end(now), do: DateTime.add(now, @lease_seconds, :second)

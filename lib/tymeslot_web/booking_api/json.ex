@@ -6,10 +6,15 @@ defmodule TymeslotWeb.BookingApi.JSON do
   `timezone` is the booker's, which its mail is written in.
 
   Only what a client needs to show and manage a booking is returned: no
-  attendee data, no organiser data, and never the meeting's uid. The links a
-  booking returns are the booker's own (cancel, reschedule, calendar file),
-  the same links its confirmation email carries, on the brand's host for a
-  branded booking.
+  attendee data and no organiser data. A booking's id is not the meeting's
+  uid, which is the booker's bearer capability.
+
+  Two fields go only to the credential that made the booking: `links`, the
+  booker's own cancel, reschedule and calendar links (the same links the
+  confirmation email carries, on the brand's host for a branded booking),
+  which carry that uid and so let their holder act as the booker; and
+  `location.display`, which can hold the booker's phone number. Any other
+  credential of the page reads them as null.
   """
 
   alias Tymeslot.BookingApi.Catalog
@@ -102,11 +107,13 @@ defmodule TymeslotWeb.BookingApi.JSON do
     }
   end
 
-  @doc "A booking made through the API, as `GET` and `POST` return it."
-  @spec booking(%{id: String.t(), meeting: MeetingSchema.t()}, Scope.t()) :: map()
-  def booking(%{id: id, meeting: %MeetingSchema{} = meeting}, %Scope{} = scope) do
-    links = MeetingLinks.for_meeting(meeting, scope.profile)
-
+  @doc """
+  A booking made through the API, as `GET` and `POST` return it. `links`
+  and `location.display` only for the credential that made it (`own?`).
+  """
+  @spec booking(%{id: String.t(), meeting: MeetingSchema.t(), own?: boolean()}, Scope.t()) ::
+          map()
+  def booking(%{id: id, meeting: %MeetingSchema{} = meeting, own?: own?}, %Scope{} = scope) do
     %{
       data: %{
         id: id,
@@ -118,14 +125,23 @@ defmodule TymeslotWeb.BookingApi.JSON do
         duration_minutes: meeting.duration,
         timezone: meeting.attendee_timezone,
         approval: approval(meeting),
-        location: %{kind: kind(meeting.location_kind), display: meeting.location},
-        links: %{
-          cancel: links.cancel_url,
-          reschedule: links.reschedule_url,
-          calendar: calendar_url(meeting, scope)
+        location: %{
+          kind: kind(meeting.location_kind),
+          display: if(own?, do: meeting.location)
         },
+        links: if(own?, do: links(meeting, scope)),
         created_at: iso(meeting.inserted_at)
       }
+    }
+  end
+
+  defp links(meeting, scope) do
+    links = MeetingLinks.for_meeting(meeting, scope.profile)
+
+    %{
+      cancel: links.cancel_url,
+      reschedule: links.reschedule_url,
+      calendar: calendar_url(meeting, scope)
     }
   end
 

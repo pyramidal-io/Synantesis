@@ -42,6 +42,21 @@ defmodule Tymeslot.BookingApi.RequestQueries do
     )
   end
 
+  @doc "The completed record holding a key, or nil."
+  @spec completed_by_key(integer(), integer(), String.t(), String.t()) :: RequestSchema.t() | nil
+  def completed_by_key(credential_id, booking_page_id, operation, key) do
+    Repo.one(
+      from(r in RequestSchema,
+        where:
+          r.credential_id == ^credential_id and
+            r.booking_page_id == ^booking_page_id and
+            r.operation == ^operation and
+            r.idempotency_key == ^key and
+            r.state == ^:completed
+      )
+    )
+  end
+
   @doc "Gives the record `id` a new claim token and lease."
   @spec reclaim(Ecto.UUID.t(), binary(), DateTime.t(), DateTime.t()) :: :ok
   def reclaim(id, token, locked_until, now) do

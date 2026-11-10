@@ -237,6 +237,17 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               operation: "booking API request",
               log: false
             ],
+            # A range of free times reads the host's calendars afresh, so it
+            # has its own smaller budget: one client cannot spend the host's
+            # provider quota the public booking page relies on.
+            booking_api_availability: [
+              prefix: "booking_api_availability",
+              scope: :id,
+              limit: 20,
+              window_ms: @minute,
+              operation: "booking API availability",
+              log: false
+            ],
             booking_api_create: [
               prefix: "booking_api_create",
               scope: :id,

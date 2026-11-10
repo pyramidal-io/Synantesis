@@ -27,8 +27,6 @@ defmodule TymeslotWeb.BookingApi.AuthPlug do
   alias TymeslotWeb.BookingApi.Errors
   alias TymeslotWeb.Helpers.ClientIP
 
-  require Logger
-
   @scope_key :booking_api_scope
 
   @doc "The assign the authenticated scope is kept under."
@@ -89,18 +87,18 @@ defmodule TymeslotWeb.BookingApi.AuthPlug do
       :ok ->
         :ok
 
+      # Not logged: a flood would write one line per refused request.
       {:error, :rate_limited, _message} ->
-        Logger.warning("Booking API request rate limit reached",
-          booking_api_credential_id: credential.id
-        )
-
         Errors.send_error(conn, 429, "rate_limited", "Too many requests.", retry_after: 60)
     end
   end
 
+  # The error-tracking context is reset on every request by
+  # `TymeslotWeb.Plugs.SetLoggerMetadata`, earlier in the pipeline. Nothing
+  # is put in the Logger metadata here: it lives in the connection process,
+  # which serves a kept-alive connection's later requests too.
   defp bind_page(conn, %Scope{} = scope) do
     ErrorTracking.put_context(user_id: Scope.owner_id(scope))
-    Logger.metadata(booking_api_credential_id: scope.credential.id)
 
     case conn.path_params do
       %{"page_id" => page_id} ->

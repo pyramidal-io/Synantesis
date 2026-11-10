@@ -209,13 +209,12 @@ defmodule Tymeslot.BookingApi.RaceTest do
         end
       ])
 
-    assert [{:ok, :created, %{id: id, meeting: meeting}}] =
-             Enum.filter(results, &match?({:ok, :created, _booking}, &1))
+    {created, others} = Enum.split_with(results, &match?({:ok, :created, _booking}, &1))
+    assert [{:ok, :created, %{id: id, meeting: meeting}}] = created
 
     # The winner parked mid-booking, holding the key, so the other request
     # found it held and booked nothing.
-    assert [{:error, {:idempotency_key_in_use, _seconds}}] =
-             results -- [{:ok, :created, %{id: id, meeting: meeting}}]
+    assert [{:error, {:idempotency_key_in_use, _seconds}}] = others
 
     jobs_after_booking = jobs()
     assert jobs_after_booking > jobs_before

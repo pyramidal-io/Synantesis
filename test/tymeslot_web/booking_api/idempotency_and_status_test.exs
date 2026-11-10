@@ -26,6 +26,7 @@ defmodule TymeslotWeb.BookingApi.IdempotencyAndStatusTest do
   alias Tymeslot.BookingApi.RequestSchema
   alias Tymeslot.Emails.EmailService
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
 
@@ -145,7 +146,35 @@ defmodule TymeslotWeb.BookingApi.IdempotencyAndStatusTest do
       {:ok, _new, token} = BookingApi.issue(ctx.page.id, "Rotated", operations: ["bookings:read"])
 
       conn = build_conn() |> api(token) |> get("/api/v1/pages/#{ctx.page.id}/bookings/#{id}")
-      assert %{"data" => %{"id" => ^id}} = json_response(conn, 200)
+      assert %{"data" => %{"id" => ^id, "status" => "confirmed"}} = json_response(conn, 200)
+    end
+
+    test "only the credential that made a booking gets its links and location text", ctx do
+      phone = %LocationOption{id: "call", kind: :phone, label: "Call", collect_from_guest: true}
+      type = listed_type(ctx.page, ctx.user, locations: [phone])
+
+      body =
+        booking_body(ctx, %{
+          "meeting_type_id" => type.id,
+          "location" => %{"phone" => "+1 212 555 0100"}
+        })
+
+      %{"data" => %{"id" => id, "links" => links, "location" => location}} =
+        ctx.conn |> post_booking(ctx, body) |> json_response(201)
+
+      assert links["cancel"] =~ "/cancel"
+      assert location["display"] =~ "212 555 0100"
+
+      {:ok, _reader, token} =
+        BookingApi.issue(ctx.page.id, "Status reader", operations: ["bookings:read"])
+
+      conn = build_conn() |> api(token) |> get("/api/v1/pages/#{ctx.page.id}/bookings/#{id}")
+
+      assert %{"data" => %{"links" => nil, "location" => %{"kind" => "phone", "display" => nil}}} =
+               json_response(conn, 200)
+
+      conn = build_conn() |> api(ctx.token) |> get("/api/v1/pages/#{ctx.page.id}/bookings/#{id}")
+      assert %{"data" => %{"links" => ^links, "location" => ^location}} = json_response(conn, 200)
     end
 
     test "a booking of another page, a meeting uid or a malformed id is not found", ctx do
