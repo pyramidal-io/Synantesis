@@ -27,7 +27,7 @@ jobs:
   hex-audit:
     runs-on: ubuntu-latest
     # Only run on GitHub, not Gitea
-    if: github.server_url == 'https://github.com'
+    if: github.repository == 'Tymeslot/tymeslot' && github.server_url == 'https://github.com'
     env:
       ELIXIR_VERSION: "1.20.4"
       OTP_VERSION: "28.5.0.7"
