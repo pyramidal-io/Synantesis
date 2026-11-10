@@ -375,12 +375,13 @@ msgstr "%{language}, změnit jazyk"
 #: lib/tymeslot_web/components/core_components/brand.ex
 #, elixir-autogen, elixir-format
 msgid "Source code for this version (AGPLv3)"
-msgstr ""
+msgstr "Zdrojový kód této verze (AGPLv3)"
 
 #: lib/tymeslot_web/components/core_components/brand.ex
 #, elixir-autogen, elixir-format
 msgid "Source repository (AGPLv3)"
-msgstr ""
+msgstr "Repozitář zdrojového kódu (AGPLv3)"
+
 
 #: lib/tymeslot_web/components/core_components/brand.ex
 #, elixir-autogen, elixir-format
