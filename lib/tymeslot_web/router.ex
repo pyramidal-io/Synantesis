@@ -2,7 +2,6 @@ defmodule TymeslotWeb.Router do
   use TymeslotWeb, :router
 
   require Logger
-  require TymeslotWeb.BookingApi.Routes
 
   alias Plug.Conn
   alias TymeslotWeb.Plugs.LocalePlug
@@ -82,7 +81,7 @@ defmodule TymeslotWeb.Router do
     get "/oauth/callback", SlackOAuthController, :callback
   end
 
-  TymeslotWeb.BookingApi.Routes.booking_api_routes()
+  booking_api_routes()
 
   # =============================================================================
   # Dev-Only Routes

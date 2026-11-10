@@ -1,8 +1,9 @@
 defmodule TymeslotWeb.BookingApi.Routes do
   @moduledoc """
   The REST booking API's routes (`Tymeslot.BookingApi`, docs/BOOKING_API.md),
-  declared in `TymeslotWeb.Router` with `booking_api_routes()`. They live here
-  to keep the router under the module size limit.
+  declared in `TymeslotWeb.Router` with `booking_api_routes()`, which
+  `use TymeslotWeb, :router` imports. They live here to keep the router under
+  the module size limit.
 
   Bearer credentials, no session or CSRF. 404 throughout while the API is
   turned off.

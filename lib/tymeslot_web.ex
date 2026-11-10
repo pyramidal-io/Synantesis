@@ -43,6 +43,7 @@ defmodule TymeslotWeb do
       import Phoenix.Controller, except: [protect_from_forgery: 1, protect_from_forgery: 2]
       import Phoenix.LiveView.Router
       import TymeslotWeb.Plugs.ForgeryProtection, only: [protect_from_forgery: 2]
+      import TymeslotWeb.BookingApi.Routes
 
       # =============================================================================
       # Shared Pipelines
