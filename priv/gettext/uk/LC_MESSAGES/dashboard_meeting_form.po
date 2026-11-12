@@ -893,3 +893,33 @@ msgstr "Показувати на %{address}"
 #, elixir-autogen, elixir-format
 msgid "Choose a username on your Profile page first: your booking pages' addresses are built from it, so this meeting type can't be booked until you have one."
 msgstr "Спершу виберіть ім'я користувача на сторінці «Профіль»: з нього формуються адреси ваших сторінок бронювання, тож доти цей тип зустрічі неможливо забронювати."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "0 shows every time. Up to %{max} hides that share of the open times, the same ones for every visitor."
+msgstr "0 показує всі слоти. До %{max} приховує таку частку вільних слотів, однакових для всіх відвідувачів."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "A day with open times never shows fewer than this many."
+msgstr "День із вільними слотами ніколи не показує їх менше за це число."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Always show at least (times per day)"
+msgstr "Завжди показувати щонайменше (слотів на день)"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Availability masking"
+msgstr "Приховування доступності"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Hide a share of your open times so a wide-open calendar looks in demand. Hidden times cannot be booked."
+msgstr "Приховайте частину ваших вільних слотів, щоб повністю відкритий календар виглядав затребуваним. Приховані слоти неможливо забронювати."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Share of times to hide (%)"
+msgstr "Частка слотів для приховування (%)"

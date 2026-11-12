@@ -888,3 +888,33 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Choose a username on your Profile page first: your booking pages' addresses are built from it, so this meeting type can't be booked until you have one."
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "0 shows every time. Up to %{max} hides that share of the open times, the same ones for every visitor."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "A day with open times never shows fewer than this many."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Always show at least (times per day)"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Availability masking"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Hide a share of your open times so a wide-open calendar looks in demand. Hidden times cannot be booked."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Share of times to hide (%)"
+msgstr ""

@@ -893,3 +893,33 @@ msgstr "Zobrazit na stránce %{address}"
 #, elixir-autogen, elixir-format
 msgid "Choose a username on your Profile page first: your booking pages' addresses are built from it, so this meeting type can't be booked until you have one."
 msgstr "Nejprve si na stránce Profil zvolte uživatelské jméno: tvoří se z něj adresy vašich rezervačních stránek, takže do té doby nelze tento typ schůzky rezervovat."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "0 shows every time. Up to %{max} hides that share of the open times, the same ones for every visitor."
+msgstr "0 zobrazí všechny termíny. Hodnota do %{max} skryje tento podíl volných termínů, pro všechny návštěvníky stejné."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "A day with open times never shows fewer than this many."
+msgstr "Den s volnými termíny nikdy nezobrazí méně než tento počet."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Always show at least (times per day)"
+msgstr "Vždy zobrazit alespoň (termínů za den)"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Availability masking"
+msgstr "Maskování dostupnosti"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Hide a share of your open times so a wide-open calendar looks in demand. Hidden times cannot be booked."
+msgstr "Skryjte část volných termínů, aby i úplně volný kalendář působil vytíženě. Skryté termíny nelze rezervovat."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Share of times to hide (%)"
+msgstr "Podíl termínů ke skrytí (%)"

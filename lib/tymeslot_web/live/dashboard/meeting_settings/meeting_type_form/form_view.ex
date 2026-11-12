@@ -28,6 +28,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
     ApprovalSection,
     Autosave,
+    AvailabilityMaskingSection,
     AvailabilitySection,
     CustomQuestionsSection,
     FixedDatesSection,
@@ -51,6 +52,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   import ApprovalSection, only: [approval_section: 1]
+  import AvailabilityMaskingSection, only: [availability_masking_section: 1]
   import AvailabilitySection, only: [availability_section: 1]
   import FixedDatesSection, only: [fixed_dates_section: 1]
   import GroupBookingsSection, only: [group_bookings_section: 1]
@@ -389,6 +391,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             scheduling_rules={@scheduling_rules}
             schedules={@schedules}
             selected_availability_schedule_id={@selected_availability_schedule_id}
+            form_errors={@form_errors}
+            myself={@myself}
+          />
+
+          <.availability_masking_section
+            :if={!@group_bookings_enabled}
+            availability_mask={@availability_mask}
             form_errors={@form_errors}
             myself={@myself}
           />
