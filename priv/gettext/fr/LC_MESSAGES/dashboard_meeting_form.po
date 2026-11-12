@@ -888,3 +888,33 @@ msgstr "Afficher sur %{address}"
 #, elixir-autogen, elixir-format
 msgid "Choose a username on your Profile page first: your booking pages' addresses are built from it, so this meeting type can't be booked until you have one."
 msgstr "Choisissez d’abord un nom d’utilisateur sur la page Profil : les adresses de vos pages de réservation sont formées à partir de celui-ci, donc ce type de réunion ne peut pas être réservé d’ici là."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "0 shows every time. Up to %{max} hides that share of the open times, the same ones for every visitor."
+msgstr "0 affiche tous les créneaux. Jusqu'à %{max} masque cette part des créneaux libres, les mêmes pour tous les visiteurs."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "A day with open times never shows fewer than this many."
+msgstr "Un jour avec des créneaux libres n'en affiche jamais moins que ce nombre."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Always show at least (times per day)"
+msgstr "Toujours afficher au moins (créneaux par jour)"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Availability masking"
+msgstr "Masquage de la disponibilité"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Hide a share of your open times so a wide-open calendar looks in demand. Hidden times cannot be booked."
+msgstr "Masquez une partie de vos créneaux libres pour qu'un agenda très ouvert paraisse très demandé. Les créneaux masqués ne peuvent pas être réservés."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/availability_masking_section.ex
+#, elixir-autogen, elixir-format
+msgid "Share of times to hide (%)"
+msgstr "Part des créneaux à masquer (%)"

@@ -20,6 +20,7 @@ defmodule Tymeslot.Bookings.Create do
     CalendarJobs,
     CreateGroup,
     Errors,
+    MaskCheck,
     MeetingAttributes,
     Policy,
     ScheduleCheck,
@@ -273,6 +274,7 @@ defmodule Tymeslot.Bookings.Create do
     # Time window validation
     with :ok <- Validation.validate_booking_time(booking_data.start_datetime, config),
          :ok <- validate_slot_on_schedule(booking_data, config),
+         :ok <- MaskCheck.validate(Map.get(booking_data, :meeting_type), booking_data),
          :ok <- validate_booking_limits(booking_data, user_id) do
       validate_calendar_availability(booking_data, config)
     end

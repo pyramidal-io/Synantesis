@@ -73,7 +73,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
       approval_window_hours: get_approval_window_hours(type),
       show_as_free: get_show_as_free(type),
       booking_limits: get_booking_limits(type),
-      scheduling_rules: get_scheduling_rules(type)
+      scheduling_rules: get_scheduling_rules(type),
+      availability_mask: get_availability_mask(type)
     )
   end
 
@@ -324,6 +325,19 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
       value = if type, do: Map.get(type, field)
       {Atom.to_string(field), if(is_nil(value), do: "", else: to_string(value))}
     end)
+  end
+
+  @doc """
+  Returns the meeting type's availability masking settings as form values,
+  keyed by their param names (`Tymeslot.Availability.Masking`). A new type
+  has masking off: a share of 0 and a floor of 1.
+  """
+  @spec get_availability_mask(Ecto.Schema.t() | nil) :: %{String.t() => String.t()}
+  def get_availability_mask(type) do
+    %{
+      "availability_mask_percent" => to_string((type && type.availability_mask_percent) || 0),
+      "availability_mask_floor" => to_string((type && type.availability_mask_floor) || 1)
+    }
   end
 
   @doc "Returns the selected icon for a meeting type, or `\"none\"` when absent."

@@ -61,7 +61,9 @@ defmodule Tymeslot.MeetingTypes.Duplication do
     :buffer_before_minutes,
     :buffer_after_minutes,
     :min_advance_hours,
-    :advance_booking_days
+    :advance_booking_days,
+    :availability_mask_percent,
+    :availability_mask_floor
   ]
 
   @copied_embeds [:custom_fields, :attachments, :locations]
@@ -69,7 +71,8 @@ defmodule Tymeslot.MeetingTypes.Duplication do
   # Left out on purpose: the identity and timestamps of the row, the name and
   # state the copy is given (`copy_attrs/1`), the slug (see the moduledoc),
   # and `allow_video` and `video_integration_id`, which the changeset derives
-  # from the copied locations.
+  # from the copied locations, and the masking seed, which the copy's own
+  # changeset generates so the two types hide different times.
   @not_copied [
     :id,
     :name,
@@ -78,6 +81,7 @@ defmodule Tymeslot.MeetingTypes.Duplication do
     :is_archived,
     :allow_video,
     :video_integration_id,
+    :availability_mask_seed,
     :inserted_at,
     :updated_at
   ]

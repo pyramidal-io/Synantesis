@@ -110,6 +110,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        last_spots_threshold: nil,
        booking_limits: Init.get_booking_limits(nil),
        scheduling_rules: Init.get_scheduling_rules(nil),
+       availability_mask: Init.get_availability_mask(nil),
        active_tab: "details",
        username: nil,
        booking_pages: [],
@@ -386,6 +387,23 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     {:noreply,
      socket
      |> assign(:scheduling_rules, rules)
+     |> Autosave.maybe_run()}
+  end
+
+  @impl Phoenix.LiveComponent
+  def handle_event("update_availability_mask", params, socket) do
+    # Kept as typed, like the scheduling rules: an out-of-range value stays in
+    # the input next to the changeset's error.
+    type_params = Map.get(params, "meeting_type", %{})
+
+    mask =
+      Map.new(socket.assigns.availability_mask, fn {key, current} ->
+        {key, Map.get(type_params, key, current)}
+      end)
+
+    {:noreply,
+     socket
+     |> assign(:availability_mask, mask)
      |> Autosave.maybe_run()}
   end
 

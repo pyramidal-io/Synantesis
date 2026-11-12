@@ -73,6 +73,7 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
         |> maybe_put_locations(params)
         |> maybe_put_extra_lengths(params)
         |> maybe_put_fixed_dates(params)
+        |> maybe_put_availability_mask(params)
         |> Map.merge(payment)
         |> unpaid_when_group()
 
@@ -86,6 +87,40 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
     do: Map.put(attrs, :fixed_dates, value == "true")
 
   defp maybe_put_fixed_dates(attrs, _params), do: attrs
+
+  # Availability masking (`Tymeslot.Availability.Masking`). Only keys the form
+  # posted are set, so a caller that does not render the controls cannot turn
+  # masking off by omission. A blank share is off and a blank floor is the
+  # minimum; text that is not a number is passed on for the changeset to refuse
+  # rather than read as a blank.
+  defp maybe_put_availability_mask(attrs, params) do
+    Enum.reduce(
+      [
+        {"availability_mask_percent", :availability_mask_percent, 0},
+        {"availability_mask_floor", :availability_mask_floor, 1}
+      ],
+      attrs,
+      fn {param, field, blank}, acc ->
+        if Map.has_key?(params, param),
+          do: Map.put(acc, field, mask_value(params[param], blank)),
+          else: acc
+      end
+    )
+  end
+
+  defp mask_value(value, _blank) when is_integer(value), do: value
+  defp mask_value(nil, blank), do: blank
+
+  defp mask_value(value, blank) when is_binary(value) do
+    trimmed = String.trim(value)
+
+    case Integer.parse(trimmed) do
+      {integer, ""} -> integer
+      _blank_or_text -> if trimmed == "", do: blank, else: trimmed
+    end
+  end
+
+  defp mask_value(value, _blank), do: value
 
   # The booking page's spots display, and the guests one booking may bring.
   # Only keys the form posted are set, so a caller that does not render these

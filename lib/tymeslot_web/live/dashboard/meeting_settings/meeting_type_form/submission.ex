@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission do
       "reminder_config" => Enum.map(assigns.reminders, &reminder_param/1)
     }
     |> Map.merge(booking_limit_params(assigns))
-    |> Map.merge(Map.get(assigns, :scheduling_rules) || %{})
+    |> Map.merge(rule_params(assigns))
     |> maybe_put_custom_fields(assigns)
     |> maybe_put_payment(assigns)
     |> maybe_put_max_participants(assigns)
@@ -155,6 +155,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission do
 
   defp to_param(nil), do: ""
   defp to_param(value), do: to_string(value)
+
+  # The scheduling-rule overrides and the availability masking settings, as
+  # the strings the form holds them in.
+  defp rule_params(assigns) do
+    Map.merge(
+      Map.get(assigns, :scheduling_rules) || %{},
+      Map.get(assigns, :availability_mask) || %{}
+    )
+  end
 
   # Each booking limit, posted empty when the host set none.
   defp booking_limit_params(assigns) do

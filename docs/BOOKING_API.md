@@ -408,6 +408,26 @@ booking page lists them, and returned as UTC instants.
 To book a listed slot, send its `start` back unchanged with the same
 `timezone`.
 
+## Availability masking
+
+A host can turn on availability masking for a meeting type (the meeting type
+form, under "Availability masking"). It is off by default. The host sets the
+share of open times to hide, from 0 to 70 percent, and a floor: the fewest
+times that stay visible on a day that has any, at least 1.
+
+Which times are hidden is fixed by the meeting type, the time itself and a
+secret kept on the server. The booking page, every embed and this API list
+the same times, on every request and from every device, and a booking that
+removes one time does not change which of the others are hidden. Only the
+floor can bring a hidden time back, on a day with few times left.
+
+The availability route lists the masked set. A booking or a reschedule for a
+hidden time is refused exactly as a time the schedule does not offer is:
+`409 slot_unavailable` with reason `taken`, and the same "no longer
+available" message on the booking page. Masking never
+applies to group types, to types with fixed dates, to polls, or to events the
+host creates.
+
 ## Brands
 
 A page that a brand serves from its verified host
