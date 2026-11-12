@@ -38,12 +38,14 @@ defmodule Tymeslot.Bookings.Reschedule do
     CalendarCheck,
     CalendarJobs,
     Errors,
+    MaskCheck,
     Policy,
     RescheduleGate,
     RescheduleLocation,
     Validation
   }
 
+  alias Tymeslot.Availability.Offer
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings
@@ -129,8 +131,7 @@ defmodule Tymeslot.Bookings.Reschedule do
              original_meeting.duration
            ),
          config <- Schedules.booking_config(original_meeting.organizer_user_id, meeting_type),
-         {:ok, new_times} <-
-           Validation.prepare_new_times(new_params, original_meeting, meeting_type, config),
+         {:ok, new_times} <- prepare_new_times(new_params, original_meeting, meeting_type, config),
          :ok <- verify_calendar_free(original_meeting, new_times, config) do
       apply_new_time(
         original_meeting,
@@ -436,6 +437,33 @@ defmodule Tymeslot.Bookings.Reschedule do
       {:error, :group_meeting_not_reschedulable}
     else
       :ok
+    end
+  end
+
+  # The new times `Validation.prepare_new_times/4` accepts, unless availability
+  # masking hides them: such a time is refused like one the schedule never
+  # offered. The date was parsed by `prepare_new_times/4`, and the grid is the
+  # one it checked the schedule with.
+  defp prepare_new_times(params, meeting, meeting_type, config) do
+    with {:ok, new_times} <- Validation.prepare_new_times(params, meeting, meeting_type, config),
+         :ok <- check_not_masked(meeting, meeting_type, params, new_times) do
+      {:ok, new_times}
+    end
+  end
+
+  defp check_not_masked(meeting, meeting_type, params, new_times) do
+    slot = %{
+      date: Date.from_iso8601!(params.date),
+      start_datetime: new_times.start_time,
+      duration_minutes: Offer.duration_minutes(meeting_type, meeting.duration, meeting.duration),
+      user_timezone: params.user_timezone,
+      organizer_user_id: meeting.organizer_user_id,
+      reschedule_uid: meeting.uid
+    }
+
+    case MaskCheck.validate(meeting_type, slot) do
+      :ok -> :ok
+      {:error, reason} -> {:error, Errors.classify_schedule_check_reason(reason) || reason}
     end
   end
 

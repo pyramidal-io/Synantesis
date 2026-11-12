@@ -31,6 +31,7 @@ defmodule Tymeslot.Availability.Offer do
     BusyIntervals,
     Calculate,
     GroupSlots,
+    Masking,
     Reach,
     Schedules,
     SessionSlots,
@@ -296,7 +297,36 @@ defmodule Tymeslot.Availability.Offer do
     |> Map.merge(%{limit_checker: limit_checker, duration_minutes: duration_minutes})
   end
 
-  defp free_slots(%{profile: %{user_id: user_id} = profile} = request, date, duration) do
+  defp free_slots(request, date, duration) do
+    with {:ok, starts, group_context} <- day_starts_and_context(request, date, duration) do
+      meeting_type = request[:meeting_type]
+      {:ok, offered_slots(Masking.mask(starts, meeting_type), meeting_type, date, group_context)}
+    end
+  end
+
+  @doc """
+  The real free starts of one date, before availability masking
+  (`Tymeslot.Availability.Masking`), as `DateTime`s in the booker's zone.
+
+  What `slots_for_date/3` lists is these starts after masking, so this is what
+  the booking submit asks to tell a hidden time from an available one
+  (`Tymeslot.Bookings.MaskCheck`). A group type's joinable meetings are not
+  added: masking never applies to a group type. Fails as `slots_for_date/3`
+  does when the date does not parse or the calendar cannot be read.
+  """
+  @spec day_starts(request(), Date.t(), String.t() | integer() | nil) ::
+          {:ok, [DateTime.t()]} | {:error, any()}
+  def day_starts(request, %Date{} = date, duration) do
+    with {:ok, starts, _context} <- day_starts_and_context(request, date, duration) do
+      {:ok, starts}
+    end
+  end
+
+  defp day_starts_and_context(
+         %{profile: %{user_id: user_id} = profile} = request,
+         date,
+         duration
+       ) do
     moving = moving_meeting(request)
 
     with {:ok, events} <- HostCalendar.booking_window(request, date) do
@@ -321,13 +351,13 @@ defmodule Tymeslot.Availability.Offer do
                busy,
                config
              ) do
-        {:ok,
-         offered_slots(starts, meeting_type, date, %{
+        {:ok, starts,
+         %{
            user_timezone: request.user_timezone,
            owner_timezone: owner_timezone(profile),
            events: busy,
            config: config
-         })}
+         }}
       end
     end
   end
@@ -388,6 +418,7 @@ defmodule Tymeslot.Availability.Offer do
                         busy,
                         config
                       ) do
+                 starts = Masking.mask(starts, meeting_type)
                  {:ok, {offered_slots(starts, meeting_type, date, group_context), starts}}
                end
              end) do
