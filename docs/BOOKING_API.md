@@ -6,7 +6,8 @@ without a browser. It can:
 - list the meeting types the page offers;
 - read their free times over a bounded range;
 - create a booking;
-- read the status of a booking it made.
+- read the status of a booking it made;
+- move a booking it made to a new time.
 
 A booking made through the API is an ordinary booking. It goes through the
 same checks as the booking page: the schedule, the booking window, booking
@@ -23,7 +24,8 @@ only.
 |---|---|
 | Free one-to-one meeting types | Paid meeting types (checkout) |
 | Types that hold a booking for the host's approval | Group meeting types (seats) |
-| Several lengths, locations, custom questions and guests, as the type offers them | Cancelling or rescheduling through the API (the booker's links still work) |
+| Several lengths, locations, custom questions and guests, as the type offers them | Cancelling through the API (the booker's links still work) |
+| Moving a booking to a new time, as its booker | Changing a booking's length, location, answers or guests |
 
 Unsupported types are listed with `"bookable": false` and refused with
 `unsupported_meeting_type`.
@@ -66,6 +68,13 @@ bin/tymeslot rpc 'Tymeslot.Release.BookingApi.issue(12, "Status reader", operati
 | `availability:read` | `GET …/meeting-types/:id/availability` |
 | `bookings:create` | `POST …/bookings` |
 | `bookings:read` | `GET …/bookings/:id` |
+| `bookings:reschedule` | `POST …/bookings/:id/reschedule` |
+
+A credential issued without `operations` gets every operation that exists
+when it is issued. A credential keeps the operations it was issued with: to
+add one, such as `bookings:reschedule`, issue a new credential with it and
+revoke the old one. Bookings the old credential made stay reachable (see
+below).
 
 To list credentials (without tokens) and to revoke one:
 
@@ -121,13 +130,14 @@ present only where the table says so.
 
 | Status | `code` | When | `details` |
 |---|---|---|---|
-| 400 | `idempotency_key_required` | `POST …/bookings` without `Idempotency-Key` | |
+| 400 | `idempotency_key_required` | `POST …/bookings` or `POST …/reschedule` without `Idempotency-Key` | |
 | 400 | `invalid_idempotency_key` | The key is not 1–255 printable ASCII characters without spaces | |
 | 400 | `bad_request` | The body is not valid JSON | |
 | 401 | `unauthorized` | The token is missing, unknown, revoked or expired, or the owner is being deleted. One answer for all of them. | |
 | 403 | `forbidden_operation` | The credential does not allow the operation | |
-| 404 | `not_found` | The API is off; another page; a meeting type the page does not offer; a booking this page's credentials did not make | |
+| 404 | `not_found` | The API is off; another page; a meeting type the page does not offer; a booking this page's credentials did not make; for a move, a booking this credential did not make | |
 | 409 | `slot_unavailable` | The time cannot be booked | `reason`: `taken`, `booking_limit_reached`, `too_soon`, `too_far_ahead`, `in_past` or `not_offered` |
+| 409 | `booking_not_reschedulable` | The booking cannot be moved now | `reason`: `cancelled`, `completed`, `expired`, `started`, `past`, `managed_by_host` or `group` |
 | 409 | `idempotency_key_in_use` | Another request with this key is still running. Has `Retry-After`. | |
 | 415 | `unsupported_media_type` | The `POST` body is not `application/json` | |
 | 422 | `validation_failed` | A field is missing or wrong | Messages by field path |
@@ -135,8 +145,9 @@ present only where the table says so.
 | 422 | `idempotency_key_reused` | The key was used with a different request | |
 | 429 | `rate_limited` | Too many requests. Has `Retry-After`. | |
 | 500 | `booking_failed` | An unexpected failure. Retry with the same key: if the booking was made, the retry returns it. | |
-| 503 | `availability_unverifiable` | The host's calendars cannot be read now. Has `Retry-After`. Nothing was booked. | |
-| 503 | `host_calendar_disconnected` | A host calendar needs to be reconnected. Nothing was booked. | |
+| 500 | `reschedule_failed` | An unexpected failure of a move. Retry with the same key: if the booking was moved, the retry returns it. | |
+| 503 | `availability_unverifiable` | The host's calendars cannot be read now. Has `Retry-After`. Nothing was booked or moved. | |
+| 503 | `host_calendar_disconnected` | A host calendar needs to be reconnected. Nothing was booked or moved. | |
 
 `not_offered` means that no wall-clock time in `timezone` names that instant:
 an instant with seconds, or the second pass through an hour that repeats when
@@ -153,9 +164,11 @@ slot.
 | Availability requests per credential | 20 a minute (each one reads the host's calendars afresh) |
 | New bookings per credential | 30 in 10 minutes, 300 a day |
 | New bookings per attendee email | 5 an hour, 20 a day (the booking page's own limit) |
+| Moves per credential | 30 in 10 minutes, 300 a day |
 | Refused tokens per client address | 20 in 10 minutes |
 
-A replayed booking does not count against the booking limits. The limits are
+A replayed booking or move does not count against the booking or move
+limits. The limits are
 kept in memory on each node, so a restart clears them.
 
 ## Endpoints
@@ -246,6 +259,7 @@ The free times of a bookable type.
 | `to` | yes | Last date, inclusive. Less than 31 days after `from`. |
 | `timezone` | yes | The booker's IANA timezone. The dates and the slot grid are in it. |
 | `duration_minutes` | no | One of the type's `durations`. The default is the type's own length. |
+| `booking_id` | no | A booking this credential is about to move (see `…/reschedule`), of this type. Its own time is then free in the list, as on the booker's reschedule page. |
 
 ```json
 {
@@ -332,6 +346,7 @@ The booking as it is now.
     "duration_minutes": 30,
     "timezone": "America/Barbados",
     "approval": null,
+    "reschedule_requested_at": null,
     "location": {"kind": "phone", "display": "Phone call (+1 246 555 0100)"},
     "links": {
       "cancel": "https://book.acme.example/riley/meeting/…/cancel",
@@ -351,6 +366,11 @@ The booking as it is now.
   made the booking. `location.display` can hold the booker's phone number.
   Another credential of the page, such as a read-only status reader or a
   credential that replaced a revoked one, reads both as `null`.
+- `reschedule_requested_at` is set when the host asked the booker to pick
+  another time. The host's request releases the slot: the calendar event is
+  deleted and the booker is emailed to choose a new time. The booking keeps
+  its `status`. Move it (below) to answer the request; the move clears the
+  field.
 - No other attendee data and no host data is returned.
 
 `status` is one of:
@@ -362,20 +382,76 @@ The booking as it is now.
 | `cancelled` | Cancelled, or declined by the host |
 | `expired` | The host did not answer before the deadline |
 | `completed` | The meeting took place |
-| `reschedule_requested` | The host asked the booker to pick another time |
+| `reschedule_requested` | Legacy: an older booking whose host asked the booker to pick another time. A newer request sets `reschedule_requested_at` instead. |
 
 A type that needs the host's approval answers `201` with
 `"status": "awaiting_approval"`. Its slot is held. When the host approves,
 the status becomes `confirmed`; when they decline, `cancelled`; when nobody
 answers in time, `expired`. Poll this route to follow it.
 
+### `POST /api/v1/pages/:page_id/bookings/:booking_id/reschedule`
+
+Moves a booking made through the API on this page to a new time. Send an
+`Idempotency-Key` header (see below).
+
+The caller acts as the booker. The move goes through the booker's own
+reschedule page path, with the same rules:
+
+- The new time must be one the booker could pick: the host's schedule, the
+  booking window, minimum notice, booking limits, availability masking and
+  a fresh read of the host's calendars. Read the availability of the
+  booking's meeting type first, with `booking_id` and the booking's
+  `duration_minutes`, and send a listed slot's `start`.
+- The booking keeps its `id`, length, location, custom-question answers,
+  guests and payment. Its `timezone`, the one its emails are written in,
+  does not change.
+- On a type that does not need the host's approval, the booker and the host
+  get the "rescheduled" emails, the calendar event moves, reminders are set
+  for the new time, and the `meeting.rescheduled` webhooks fire.
+- On a type that needs the host's approval, a confirmed or held booking goes
+  back to `awaiting_approval` with a new deadline, as when the booker moves
+  it. It is a new request: the booker and the host get the request emails,
+  the calendar event goes back to tentative, reminders are removed until
+  the host answers, and the `meeting.requested` webhooks fire, not
+  `meeting.rescheduled`.
+- A booking whose host asked for another time (`reschedule_requested_at`)
+  can be moved, also to its old time. The move answers the host's request.
+
+```json
+{
+  "start": "2026-11-13T10:00:00-04:00",
+  "timezone": "America/Barbados"
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `start` | yes | RFC 3339 with an offset. A slot's `start`. Not the booking's current start, unless the host asked for another time. |
+| `timezone` | yes | The IANA timezone the slot was read in |
+| `duration_minutes` | no | The booking's own length. A move keeps the length; to change it, book a new meeting. |
+
+A move answers `200 OK` with `Idempotent-Replayed: false`. The body is the
+booking as it is after the move, as `GET` returns it. A time that cannot be
+booked answers `409 slot_unavailable`, a booking that cannot move
+`409 booking_not_reschedulable`. In both cases the booking stays where it
+was.
+
+Only the credential that made a booking can move it, as only that
+credential gets the booker's links. Another credential of the page, a
+credential that replaced a revoked one included, gets `404`, and so does a
+booking made on the booking page itself. To move such a booking, use the
+booker's reschedule link.
+
 ## Idempotency
 
-Every `POST …/bookings` needs an `Idempotency-Key` header. Use a new random
-value, such as a UUID, for each booking you intend, and send the same value
-again only to retry that booking.
+Every `POST …/bookings` and `POST …/reschedule` needs an `Idempotency-Key`
+header. Use a new random value, such as a UUID, for each booking or move
+you intend, and send the same value again only to retry that request.
 
 - The key is scoped to the credential, the page and the operation.
+- A move's key is bound to the booking and to the body. A retry of a move
+  that was made answers `200` with `Idempotent-Replayed: true` and the
+  booking as it is now. It moves nothing and sends nothing.
 - A retry with the same key and an equivalent body returns the original
   booking: `201`, the same `id`, `Idempotent-Replayed: true`. It books
   nothing and sends nothing. The body shows the booking as it is now. Key
@@ -387,7 +463,8 @@ again only to retry that booking.
   `409 idempotency_key_in_use` with `Retry-After`. Retry after that time.
 - A request that fails without booking (any `4xx` or `5xx` above) gives its
   key back, so a retry with the same key runs again.
-- The booking and its key are written in one database transaction. A
+- The booking (or the move) and its key are written in one database
+  transaction. A
   request that times out on your side, or answers `5xx`, either booked (a
   retry replays it) or did not (a retry books). It never books twice. After
   a timeout or a `5xx`, always retry with the same key.

@@ -116,10 +116,21 @@ defmodule Tymeslot.Bookings.Reschedule do
   `:failed_to_update_meeting` when persisting the new time fails for any
   other reason) or a refusal from `Tymeslot.Bookings.Policy` or
   `Tymeslot.Bookings.Validation` (`Tymeslot.Bookings.Refusal.t/0`).
+
+  Options:
+    - :record - a function of the moved meeting, run inside the reschedule
+      transaction after everything else it writes, returning `:ok` or
+      `{:error, reason}`; an error rolls the move back. The reason
+      `:idempotency_claim_lost` is returned as it is; any other is
+      `:failed_to_update_meeting`.
+      The REST booking API records its idempotency key here
+      (`Tymeslot.BookingApi.Idempotency.complete/2`), so the move and its
+      record commit together, as `Tymeslot.Bookings.Create`'s option of
+      the same name does for a booking.
   """
-  @spec execute(String.t(), reschedule_params(), integer()) ::
+  @spec execute(String.t(), reschedule_params(), integer(), keyword()) ::
           {:ok, Ecto.Schema.t()} | {:error, Errors.classified_error()}
-  def execute(meeting_uid, new_params, organizer_user_id)
+  def execute(meeting_uid, new_params, organizer_user_id, opts \\ [])
       when is_binary(meeting_uid) and is_integer(organizer_user_id) do
     with {:ok, original_meeting} <- fetch_meeting(meeting_uid, organizer_user_id),
          :ok <- validate_can_reschedule(original_meeting),
@@ -137,7 +148,8 @@ defmodule Tymeslot.Bookings.Reschedule do
         original_meeting,
         new_times,
         meeting_type,
-        RescheduleLocation.attributes(original_meeting, meeting_type, new_params)
+        RescheduleLocation.attributes(original_meeting, meeting_type, new_params),
+        Keyword.take(opts, [:record])
       )
     else
       {:error, :not_found} -> {:error, :meeting_not_found}
@@ -149,7 +161,7 @@ defmodule Tymeslot.Bookings.Reschedule do
   Writes `new_times` to `original`, a meeting the caller has already found
   movable, and sets off what a committed move does: fresh availability, the
   video room and calendar entry moved, reminders pinned to the new time and
-  the reschedule emails. The step a booker's reschedule (`execute/3`) and a
+  the reschedule emails. The step a booker's reschedule (`execute/4`) and a
   host's move (`Tymeslot.Bookings.HostMove`) share; the meeting is checked
   again under its lock, and another meeting at the new time refuses it
   (`:slot_taken`).
@@ -157,6 +169,8 @@ defmodule Tymeslot.Bookings.Reschedule do
   The host's booking limits and buffers are checked too, as they shape the
   times a booker may pick. Pass `host_chosen: true` for a time the host
   picked themselves (`Tymeslot.Bookings.HostMove`), to which neither applies.
+  Pass `record:` to run a function of the moved meeting inside the
+  transaction (see `execute/4`).
   """
   @spec apply_new_time(MeetingSchema.t(), map(), map() | nil, map(), keyword()) ::
           {:ok, MeetingSchema.t()} | {:error, Errors.classified_error()}
@@ -262,7 +276,8 @@ defmodule Tymeslot.Bookings.Reschedule do
            with {:ok, updated} <- update_meeting(meeting, attrs, opts),
                 {:ok, _result} <- schedule_calendar_job(updated),
                 {:ok, pending} <- activate_if_confirmed_outright(updated, meeting),
-                :ok <- settle_reminders(updated, meeting) do
+                :ok <- settle_reminders(updated, meeting),
+                :ok <- run_record(opts, updated) do
              # Everyone is told the new times (see `announce/3`), so an end
              # change still waiting to be announced has nothing left to say.
              :ok = MeetingCalendarQueries.clear_notified_ends(updated.id)
@@ -276,8 +291,16 @@ defmodule Tymeslot.Bookings.Reschedule do
       {:error, :slot_taken} -> {:error, :slot_taken}
       {:error, :booking_limit_reached} -> {:error, :booking_limit_reached}
       {:error, :meeting_not_found} -> {:error, :meeting_not_found}
+      {:error, :idempotency_claim_lost} -> {:error, :idempotency_claim_lost}
       {:error, {:refused, reason}} -> {:error, reason}
       {:error, _reason} -> {:error, :failed_to_update_meeting}
+    end
+  end
+
+  defp run_record(opts, meeting) do
+    case Keyword.get(opts, :record) do
+      nil -> :ok
+      record when is_function(record, 1) -> record.(meeting)
     end
   end
 

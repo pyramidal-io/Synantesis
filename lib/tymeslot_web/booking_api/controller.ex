@@ -7,6 +7,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
       GET  /api/v1/pages/:page_id/meeting-types/:meeting_type_id/availability
       POST /api/v1/pages/:page_id/bookings
       GET  /api/v1/pages/:page_id/bookings/:booking_id
+      POST /api/v1/pages/:page_id/bookings/:booking_id/reschedule
 
   `TymeslotWeb.BookingApi.EnabledPlug` and `TymeslotWeb.BookingApi.AuthPlug`
   run first, so every action here has an authenticated scope bound to its
@@ -18,6 +19,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
   alias Tymeslot.BookingApi.BookingRequest
   alias Tymeslot.BookingApi.Bookings
   alias Tymeslot.BookingApi.Catalog
+  alias Tymeslot.BookingApi.MoveRequest
   alias Tymeslot.BookingApi.Slots
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RateLimiter
@@ -32,7 +34,8 @@ defmodule TymeslotWeb.BookingApi.Controller do
     meeting_types: "meeting_types:read",
     availability: "availability:read",
     create_booking: "bookings:create",
-    show_booking: "bookings:read"
+    show_booking: "bookings:read",
+    reschedule_booking: "bookings:reschedule"
   }
 
   # Printable ASCII without spaces, as most clients generate keys (UUIDs).
@@ -58,9 +61,18 @@ defmodule TymeslotWeb.BookingApi.Controller do
     with {:ok, meeting_type} <- fetch_meeting_type(scope, params["meeting_type_id"]),
          :ok <- supported(meeting_type),
          {:ok, query} <- availability_query(params, meeting_type),
+         {:ok, moving} <- moving_booking(scope, params["booking_id"], meeting_type),
          :ok <- availability_budget(scope),
          {:ok, slots} <-
-           Slots.list(scope, meeting_type, query.from, query.to, query.timezone, query.duration) do
+           Slots.list(
+             scope,
+             meeting_type,
+             query.from,
+             query.to,
+             query.timezone,
+             query.duration,
+             reschedule_uid: moving
+           ) do
       json(
         conn,
         ApiJSON.availability(%{
@@ -114,6 +126,33 @@ defmodule TymeslotWeb.BookingApi.Controller do
     end
   end
 
+  @doc """
+  Moves a booking made through the API on this page to a new time, as its
+  booker, once per idempotency key.
+  """
+  @spec reschedule_booking(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def reschedule_booking(conn, %{"booking_id" => id}) do
+    scope = scope(conn)
+
+    with :ok <- json_body(conn),
+         {:ok, key} <- idempotency_key(conn),
+         {:ok, request} <- parse_move(conn.body_params),
+         {:ok, outcome, booking} <- Bookings.reschedule(scope, id, key, request) do
+      if outcome == :rescheduled do
+        Logger.info("Booking API booking rescheduled",
+          booking_api_booking_id: booking.id,
+          booking_api_credential_id: scope.credential.id
+        )
+      end
+
+      conn
+      |> put_resp_header("idempotent-replayed", to_string(outcome == :replayed))
+      |> json(ApiJSON.booking(booking, scope))
+    else
+      {:error, reason} -> error(conn, reason)
+    end
+  end
+
   # -- Request checks ---------------------------------------------------------
 
   defp require_operation(conn, _opts) do
@@ -144,6 +183,28 @@ defmodule TymeslotWeb.BookingApi.Controller do
       _missing -> {:error, :not_found}
     end
   end
+
+  # The booking a client is about to move (`booking_id`), whose own time is
+  # then free in the list, as on the booker's reschedule page. Only a
+  # booking the credential may move, of the type being listed; its uid stays
+  # on the server.
+  defp moving_booking(_scope, nil, _meeting_type), do: {:ok, nil}
+
+  defp moving_booking(scope, id, meeting_type) when is_binary(id) do
+    case Bookings.own(scope, id) do
+      {:ok, %{meeting: %{meeting_type_id: type_id, uid: uid}}} when type_id == meeting_type.id ->
+        {:ok, uid}
+
+      {:ok, _another_type} ->
+        {:error, {:validation, %{"booking_id" => ["is a booking of another meeting type"]}}}
+
+      {:error, :not_found} ->
+        {:error, :not_found}
+    end
+  end
+
+  defp moving_booking(_scope, _id, _meeting_type),
+    do: {:error, {:validation, %{"booking_id" => ["must be a booking id"]}}}
 
   # A range reads the host's calendars afresh, so it has a smaller budget
   # than the credential's other requests: one client cannot spend the
@@ -278,6 +339,16 @@ defmodule TymeslotWeb.BookingApi.Controller do
     end
   end
 
+  defp parse_move(%{"_json" => _not_an_object}),
+    do: {:error, {:validation, %{"" => ["must be a JSON object"]}}}
+
+  defp parse_move(body) do
+    case MoveRequest.parse(body) do
+      {:ok, request} -> {:ok, request}
+      {:error, errors} -> {:error, {:validation, errors}}
+    end
+  end
+
   # -- Errors -----------------------------------------------------------------
 
   defp error(conn, :not_found), do: Errors.send_error(conn, 404, "not_found", "Not found.")
@@ -302,6 +373,16 @@ defmodule TymeslotWeb.BookingApi.Controller do
     Errors.send_error(conn, 409, "slot_unavailable", "This time cannot be booked.",
       details: %{reason: Atom.to_string(reason)}
     )
+  end
+
+  defp error(conn, {:not_reschedulable, reason}) do
+    Errors.send_error(conn, 409, "booking_not_reschedulable", "This booking cannot be moved.",
+      details: %{reason: Atom.to_string(reason)}
+    )
+  end
+
+  defp error(conn, :reschedule_failed) do
+    Errors.send_error(conn, 500, "reschedule_failed", "The booking could not be moved.")
   end
 
   defp error(conn, :invalid_range) do

@@ -264,6 +264,15 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               tiers: [{"10m", 30, 10 * @minute}, {"1d", 300, @day}],
               operation: "booking API booking"
             ],
+            # A move about to be attempted, as for a booking: every move
+            # emails the booker and the host, so a client cannot move one
+            # booking back and forth without bound.
+            booking_api_reschedule: [
+              prefix: "booking_api_reschedule",
+              scope: :id,
+              tiers: [{"10m", 30, 10 * @minute}, {"1d", 300, @day}],
+              operation: "booking API reschedule"
+            ],
             # A request whose credential is refused, by source: a guessed or
             # stale token costs the guesser, never a working credential.
             booking_api_auth_failure: [

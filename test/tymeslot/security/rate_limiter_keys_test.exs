@@ -61,6 +61,8 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     booking_api_request: {42, ["booking_api_request:42"]},
     booking_api_availability: {42, ["booking_api_availability:42"]},
     booking_api_create: {42, ["booking_api_create:42:10m", "booking_api_create:42:1d"]},
+    booking_api_reschedule:
+      {42, ["booking_api_reschedule:42:10m", "booking_api_reschedule:42:1d"]},
     booking_api_auth_failure: {@ip, ["booking_api_auth_failure:203.0.113.9"]},
     meeting_cancel: {@ip, ["meeting_cancel:203.0.113.9"]},
     meeting_keep: {@ip, ["meeting_keep:203.0.113.9"]},

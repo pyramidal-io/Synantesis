@@ -12,6 +12,11 @@ defmodule Tymeslot.BookingApi.Slots do
   inverses for every listed time, so a listed time always books.
 
   A range is at most `max_range_days/0` days.
+
+  Listed for moving a booking (`:reschedule_uid`), the times are the
+  booker's reschedule page's: the booking being moved is neither busy nor
+  counted against the host's limits, as `Tymeslot.Bookings.Reschedule`
+  leaves it out when the move is made.
   """
 
   alias Tymeslot.Availability.Offer
@@ -32,13 +37,30 @@ defmodule Tymeslot.BookingApi.Slots do
   @doc """
   The free times of `meeting_type`, for a booking of `duration` minutes,
   starting on the dates `from..to` (inclusive) in `timezone`, earliest
-  first, as UTC instants.
+  first, as UTC instants. Options: `:reschedule_uid`, the uid of a booking
+  of the page's owner being moved.
   """
-  @spec list(Scope.t(), MeetingTypeSchema.t(), Date.t(), Date.t(), String.t(), pos_integer()) ::
+  @spec list(
+          Scope.t(),
+          MeetingTypeSchema.t(),
+          Date.t(),
+          Date.t(),
+          String.t(),
+          pos_integer(),
+          keyword()
+        ) ::
           {:ok, [slot()]}
           | {:error, :invalid_range | :range_too_long | :availability_unverifiable}
           | {:error, :host_calendar_disconnected}
-  def list(%Scope{} = scope, meeting_type, %Date{} = from, %Date{} = to, timezone, duration) do
+  def list(
+        %Scope{} = scope,
+        meeting_type,
+        %Date{} = from,
+        %Date{} = to,
+        timezone,
+        duration,
+        opts \\ []
+      ) do
     cond do
       Date.compare(from, to) == :gt ->
         {:error, :invalid_range}
@@ -47,7 +69,12 @@ defmodule Tymeslot.BookingApi.Slots do
         {:error, :range_too_long}
 
       true ->
-        request = %{profile: scope.profile, user_timezone: timezone, meeting_type: meeting_type}
+        request = %{
+          profile: scope.profile,
+          user_timezone: timezone,
+          meeting_type: meeting_type,
+          reschedule_uid: Keyword.get(opts, :reschedule_uid)
+        }
 
         case Offer.slots_for_range(request, from, to, duration) do
           {:ok, days} ->
