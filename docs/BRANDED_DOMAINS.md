@@ -165,6 +165,24 @@ with `PASSED:` or `FAILED:`.
    bin/tymeslot rpc 'Tymeslot.Release.Brands.confirm_sender("acme", "ABCD1234")'
    ```
 
+4. Check the brand's mail. The checks above prove the hostname and the
+   sender, not the look of the mail. Once both are verified, book a test
+   slot through the brand's own hostname, with an address you read. Open the
+   confirmation mail and check that:
+
+   - the From name and address are the brand's;
+   - the header logo is the brand's `logo`, and links to the brand's host;
+   - the stage band and links use colours of the brand's `accent`;
+   - the footer still reads "Sent with care by Synantesis".
+
+   Compare it with a booking made on the canonical host, which must show the
+   instance's logo and accent. A brand without a `logo` or `accent` shows the
+   instance's, so a mail that looks like the instance's is correct for such a
+   brand. If the brand has a `logo` but the mail shows the instance's, look
+   for the log line "Configured email logo is missing": the file is gone or
+   unreadable at the path in the brands file. Cancel the test booking
+   afterwards.
+
 A verification holds for the exact hostname or address that was checked.
 If you change either one in the file, verify it again.
 
