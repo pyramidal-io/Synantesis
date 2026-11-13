@@ -134,6 +134,8 @@ defmodule Tymeslot.Brands.Config do
     end
   end
 
+  defp build(_entry), do: {:error, "expected an object"}
+
   # The optional email look of a brand.
   defp look(entry) do
     with {:ok, logo} <- logo(entry["logo"]),
@@ -141,8 +143,6 @@ defmodule Tymeslot.Brands.Config do
       {:ok, %{logo: logo, accent: accent}}
     end
   end
-
-  defp build(_entry), do: {:error, "expected an object"}
 
   defp known_fields(entry) do
     case {Map.keys(entry) -- (@required ++ @optional), @required -- Map.keys(entry)} do
