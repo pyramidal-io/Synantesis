@@ -77,8 +77,8 @@ A credential issued without `operations` gets every operation that exists
 when it is issued. A credential keeps the operations it was issued with: to
 add one, such as `bookings:cancel` or `bookings:reschedule`, issue a new
 credential with it and revoke the old one. Bookings the old credential made
-stay readable and cancellable (see below), but only the credential that
-made a booking can move it.
+stay readable (see below), but only the credential that made a booking can
+move or cancel it.
 
 To list credentials (without tokens) and to revoke one:
 
@@ -89,8 +89,9 @@ bin/tymeslot rpc 'Tymeslot.Release.BookingApi.revoke(3)'
 
 A revoked or expired credential is refused on its next request. A booking
 made with a revoked credential stays readable by any other credential of the
-same page and owner, so you can rotate a credential without losing access to
-its bookings.
+same page and owner, so you can rotate a credential without losing sight of
+its bookings. To move or cancel one of them, use the host's dashboard or the
+booker's links.
 
 ## Conventions
 
@@ -139,10 +140,10 @@ present only where the table says so.
 | 400 | `bad_request` | The body is not valid JSON | |
 | 401 | `unauthorized` | The token is missing, unknown, revoked or expired, or the owner is being deleted. One answer for all of them. | |
 | 403 | `forbidden_operation` | The credential does not allow the operation | |
-| 404 | `not_found` | The API is off; another page; a meeting type the page does not offer; a booking this page's credentials did not make; for a move, a booking this credential did not make | |
+| 404 | `not_found` | The API is off; another page; a meeting type the page does not offer; a booking this page's credentials did not make; for a move or a cancel, a booking this credential did not make | |
 | 409 | `not_cancellable` | The booking cannot be cancelled now | `reason`: `started`, `past`, `completed` or `expired` |
 | 409 | `slot_unavailable` | The time cannot be booked | `reason`: `taken`, `booking_limit_reached`, `too_soon`, `too_far_ahead`, `in_past` or `not_offered` |
-| 409 | `booking_not_reschedulable` | The booking cannot be moved now | `reason`: `cancelled`, `completed`, `expired`, `started`, `past`, `managed_by_host` or `group` |
+| 409 | `not_reschedulable` | The booking cannot be moved now | `reason`: `cancelled`, `completed`, `expired`, `started`, `past`, `managed_by_host` or `group` |
 | 409 | `idempotency_key_in_use` | Another request with this key is still running. Has `Retry-After`. | |
 | 415 | `unsupported_media_type` | The `POST` body is not `application/json` | |
 | 422 | `validation_failed` | A field is missing or wrong, or the body is not a JSON object | Messages by field path |
@@ -442,10 +443,10 @@ reschedule page path, with the same rules:
 A move answers `200 OK` with `Idempotent-Replayed: false`. The body is the
 booking as it is after the move, as `GET` returns it. A time that cannot be
 booked answers `409 slot_unavailable`, a booking that cannot move
-`409 booking_not_reschedulable`. In both cases the booking stays where it
+`409 not_reschedulable`. In both cases the booking stays where it
 was.
 
-Only the credential that made a booking can move it, as only that
+Only the credential that made a booking can move or cancel it, as only that
 credential gets the booker's links. Another credential of the page, a
 credential that replaced a revoked one included, gets `404`, and so does a
 booking made on the booking page itself. To move such a booking, use the
@@ -453,10 +454,12 @@ booker's reschedule link.
 
 ### `POST /api/v1/pages/:page_id/bookings/:booking_id/cancel`
 
-Cancels a booking made through the API. Any credential of the page with
-`bookings:cancel` can cancel any booking the page's credentials made, as
-`bookings:read` reads them, so a rotated credential keeps this power over
-its predecessor's bookings.
+Cancels a booking made through the API. As with a move, only the
+credential that made the booking can cancel it. Another credential of the
+page, a credential that replaced a revoked one included, gets `404` and the
+booking stays as it is; it can still read the booking with `bookings:read`.
+A booking made on the booking page itself is also `404`. To cancel such a
+booking, use the host's dashboard or the booker's cancel link.
 
 ```http
 POST /api/v1/pages/12/bookings/d2c7b1e0-…/cancel
