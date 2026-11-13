@@ -121,6 +121,14 @@ defmodule TymeslotWeb.BookingApi.CredentialsTest do
       conn = post_booking(build_conn(), ctx, booking_body(ctx))
       assert error_code(conn, 404) == "not_found"
 
+      conn =
+        build_conn()
+        |> api(ctx.token)
+        |> put_req_header("content-type", "application/json")
+        |> post("/api/v1/pages/#{ctx.page.id}/bookings/#{id}/cancel", "{}")
+
+      assert error_code(conn, 404) == "not_found"
+
       assert [%MeetingSchema{status: :confirmed}] =
                Repo.all(from(m in MeetingSchema, where: m.organizer_user_id == ^ctx.user.id))
     end

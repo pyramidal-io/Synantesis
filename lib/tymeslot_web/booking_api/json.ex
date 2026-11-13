@@ -134,6 +134,7 @@ defmodule TymeslotWeb.BookingApi.JSON do
           display: if(own?, do: meeting.location)
         },
         links: if(own?, do: links(meeting, scope)),
+        cancelled_at: iso(meeting.cancelled_at),
         created_at: iso(meeting.inserted_at)
       }
     }

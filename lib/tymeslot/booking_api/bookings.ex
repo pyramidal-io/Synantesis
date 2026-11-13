@@ -1,6 +1,7 @@
 defmodule Tymeslot.BookingApi.Bookings do
   @moduledoc """
-  Creating, reading and moving bookings through the REST booking API.
+  Creating, reading, cancelling and moving bookings through the REST booking
+  API.
 
   A booking is created through the booking page's own path
   (`Tymeslot.Bookings.Create.execute/3`), so it is held to the same schedule,
@@ -24,18 +25,27 @@ defmodule Tymeslot.BookingApi.Bookings do
   and the move sets off the same "rescheduled" emails, calendar update,
   reminders and webhooks. A move carries its own idempotency key, recorded
   in the reschedule's transaction.
+
+  A booking is cancelled on its booker's behalf, through the booker's own
+  path (`Tymeslot.Bookings.Cancel.execute/2` without `caller: :organizer`,
+  as the booker's cancel link runs it): the same time rule, emails,
+  calendar removal, reminder clean-up and webhooks. Cancelling a cancelled
+  booking is not an error: it answers with the booking as it is.
   """
 
   alias Tymeslot.BookingApi.BookingRequest
+  alias Tymeslot.BookingApi.CancelRequest
   alias Tymeslot.BookingApi.Catalog
   alias Tymeslot.BookingApi.Idempotency
   alias Tymeslot.BookingApi.MoveRequest
   alias Tymeslot.BookingApi.RequestSchema
   alias Tymeslot.BookingApi.Scope
   alias Tymeslot.BookingApi.Slots
+  alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.Errors
   alias Tymeslot.Bookings.LocationValidation
+  alias Tymeslot.Bookings.Policy
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.CustomFields
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -80,6 +90,15 @@ defmodule Tymeslot.BookingApi.Bookings do
           | :availability_unverifiable
           | :host_calendar_disconnected
           | :reschedule_failed
+
+  @typedoc """
+  Why a booking cannot be cancelled: its time or status (`started`, `past`,
+  `completed`, `expired`), or a booking only its host may cancel (`group`,
+  `managed_by_host`).
+  """
+  @type not_cancellable :: Policy.meeting_state() | :group | :managed_by_host
+
+  @type cancel_error :: :not_found | {:not_cancellable, not_cancellable()} | :cancel_failed
 
   @doc """
   Creates the booking `request` asks for on `scope`'s page, once per
@@ -262,6 +281,72 @@ defmodule Tymeslot.BookingApi.Bookings do
     Logger.error("Booking API reschedule failed", reason: LogFormat.reason(reason))
     :reschedule_failed
   end
+
+  @doc """
+  Cancels the booking `id` on `scope`'s page on its booker's behalf, with
+  `request`'s reason. Any credential of the page that may cancel reaches
+  the bookings `get/2` reaches.
+
+  `{:ok, :cancelled, booking}` when this call cancelled it,
+  `{:ok, :already_cancelled, booking}` when it was cancelled before (by the
+  booker, the host, a decline or an earlier call); either way `booking` is
+  the booking as it is now.
+  """
+  @spec cancel(Scope.t(), String.t(), CancelRequest.t()) ::
+          {:ok, :cancelled | :already_cancelled, booking()} | {:error, cancel_error()}
+  def cancel(%Scope{} = scope, id, %CancelRequest{} = request) when is_binary(id) do
+    with {:ok, booking} <- get(scope, id) do
+      cancel_booking(booking, request.reason, :first)
+    end
+  end
+
+  defp cancel_booking(
+         %{meeting: %MeetingSchema{status: :cancelled}} = booking,
+         _reason,
+         _attempt
+       ),
+       do: {:ok, :already_cancelled, booking}
+
+  defp cancel_booking(%{meeting: meeting} = booking, reason, attempt) do
+    case Cancel.execute(meeting, reason: reason) do
+      {:ok, cancelled} ->
+        {:ok, :cancelled, %{booking | meeting: cancelled}}
+
+      # A concurrent cancel, decline or expiry won the race.
+      {:error, :already_cancelled} ->
+        settled(booking)
+
+      # The host approved a held request between the read and the
+      # withdrawal: it is a confirmed booking now, cancelled as one.
+      {:error, :not_awaiting_approval} when attempt == :first ->
+        with {:ok, current} <- reload(booking), do: cancel_booking(current, reason, :retry)
+
+      {:error, refusal} ->
+        refused(refusal)
+    end
+  end
+
+  defp settled(booking) do
+    with {:ok, %{meeting: current} = booking} <- reload(booking) do
+      case Policy.can_cancel_meeting?(current) do
+        {:error, :already_cancelled} -> {:ok, :already_cancelled, booking}
+        {:error, refusal} -> refused(refusal)
+        :ok -> {:error, :cancel_failed}
+      end
+    end
+  end
+
+  defp reload(%{meeting: meeting} = booking) do
+    case MeetingQueries.get_meeting(meeting.id) do
+      {:ok, current} -> {:ok, %{booking | meeting: current}}
+      {:error, :not_found} -> {:error, :not_found}
+    end
+  end
+
+  defp refused({:not_cancellable, state}), do: {:error, {:not_cancellable, state}}
+  defp refused(:group_meeting_not_cancellable), do: {:error, {:not_cancellable, :group}}
+  defp refused(:managed_by_host), do: {:error, {:not_cancellable, :managed_by_host}}
+  defp refused(_failure), do: {:error, :cancel_failed}
 
   # A key is scoped to one credential, so a replay is always the asking
   # credential's own booking.

@@ -7,6 +7,7 @@ without a browser. It can:
 - read their free times over a bounded range;
 - create a booking;
 - read the status of a booking it made;
+- cancel a booking it made, on the booker's behalf;
 - move a booking it made to a new time.
 
 A booking made through the API is an ordinary booking. It goes through the
@@ -24,8 +25,9 @@ only.
 |---|---|
 | Free one-to-one meeting types | Paid meeting types (checkout) |
 | Types that hold a booking for the host's approval | Group meeting types (seats) |
-| Several lengths, locations, custom questions and guests, as the type offers them | Cancelling through the API (the booker's links still work) |
-| Moving a booking to a new time, as its booker | Changing a booking's length, location, answers or guests |
+| Several lengths, locations, custom questions and guests, as the type offers them | Changing a booking's length, location, answers or guests |
+| Cancelling a booking made through the API, on the booker's behalf | |
+| Moving a booking to a new time, as its booker | |
 
 Unsupported types are listed with `"bookable": false` and refused with
 `unsupported_meeting_type`.
@@ -68,13 +70,15 @@ bin/tymeslot rpc 'Tymeslot.Release.BookingApi.issue(12, "Status reader", operati
 | `availability:read` | `GET …/meeting-types/:id/availability` |
 | `bookings:create` | `POST …/bookings` |
 | `bookings:read` | `GET …/bookings/:id` |
+| `bookings:cancel` | `POST …/bookings/:id/cancel` |
 | `bookings:reschedule` | `POST …/bookings/:id/reschedule` |
 
 A credential issued without `operations` gets every operation that exists
 when it is issued. A credential keeps the operations it was issued with: to
-add one, such as `bookings:reschedule`, issue a new credential with it and
-revoke the old one. Bookings the old credential made stay reachable (see
-below).
+add one, such as `bookings:cancel` or `bookings:reschedule`, issue a new
+credential with it and revoke the old one. Bookings the old credential made
+stay readable and cancellable (see below), but only the credential that
+made a booking can move it.
 
 To list credentials (without tokens) and to revoke one:
 
@@ -136,15 +140,17 @@ present only where the table says so.
 | 401 | `unauthorized` | The token is missing, unknown, revoked or expired, or the owner is being deleted. One answer for all of them. | |
 | 403 | `forbidden_operation` | The credential does not allow the operation | |
 | 404 | `not_found` | The API is off; another page; a meeting type the page does not offer; a booking this page's credentials did not make; for a move, a booking this credential did not make | |
+| 409 | `not_cancellable` | The booking cannot be cancelled now | `reason`: `started`, `past`, `completed` or `expired` |
 | 409 | `slot_unavailable` | The time cannot be booked | `reason`: `taken`, `booking_limit_reached`, `too_soon`, `too_far_ahead`, `in_past` or `not_offered` |
 | 409 | `booking_not_reschedulable` | The booking cannot be moved now | `reason`: `cancelled`, `completed`, `expired`, `started`, `past`, `managed_by_host` or `group` |
 | 409 | `idempotency_key_in_use` | Another request with this key is still running. Has `Retry-After`. | |
 | 415 | `unsupported_media_type` | The `POST` body is not `application/json` | |
-| 422 | `validation_failed` | A field is missing or wrong | Messages by field path |
+| 422 | `validation_failed` | A field is missing or wrong, or the body is not a JSON object | Messages by field path |
 | 422 | `unsupported_meeting_type` | The type is paid or a group type | `reason`: `paid`, `group` or `changed` |
 | 422 | `idempotency_key_reused` | The key was used with a different request | |
 | 429 | `rate_limited` | Too many requests. Has `Retry-After`. | |
 | 500 | `booking_failed` | An unexpected failure. Retry with the same key: if the booking was made, the retry returns it. | |
+| 500 | `cancel_failed` | An unexpected failure while cancelling. Retry: a cancelled booking answers `200`. | |
 | 500 | `reschedule_failed` | An unexpected failure of a move. Retry with the same key: if the booking was moved, the retry returns it. | |
 | 503 | `availability_unverifiable` | The host's calendars cannot be read now. Has `Retry-After`. Nothing was booked or moved. | |
 | 503 | `host_calendar_disconnected` | A host calendar needs to be reconnected. Nothing was booked or moved. | |
@@ -353,6 +359,7 @@ The booking as it is now.
       "reschedule": "https://book.acme.example/riley/meeting/…/reschedule",
       "calendar": "https://book.acme.example/riley/meeting/…/calendar.ics"
     },
+    "cancelled_at": null,
     "created_at": "2026-11-10T15:04:05Z"
   }
 }
@@ -366,6 +373,8 @@ The booking as it is now.
   made the booking. `location.display` can hold the booker's phone number.
   Another credential of the page, such as a read-only status reader or a
   credential that replaced a revoked one, reads both as `null`.
+- `cancelled_at` is when the booking was cancelled, declined or expired,
+  otherwise `null`.
 - `reschedule_requested_at` is set when the host asked the booker to pick
   another time. The host's request releases the slot: the calendar event is
   deleted and the booker is emailed to choose a new time. The booking keeps
@@ -442,7 +451,64 @@ credential that replaced a revoked one included, gets `404`, and so does a
 booking made on the booking page itself. To move such a booking, use the
 booker's reschedule link.
 
+### `POST /api/v1/pages/:page_id/bookings/:booking_id/cancel`
+
+Cancels a booking made through the API. Any credential of the page with
+`bookings:cancel` can cancel any booking the page's credentials made, as
+`bookings:read` reads them, so a rotated credential keeps this power over
+its predecessor's bookings.
+
+```http
+POST /api/v1/pages/12/bookings/d2c7b1e0-…/cancel
+Authorization: Bearer syn_…
+Content-Type: application/json
+```
+
+```json
+{"reason": "The client moved the project review."}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `reason` | no | Up to 500 characters. Sanitised as the booking form's text is. Blank is no reason. |
+
+The body may be empty or `{}`. It answers `200` with the booking, as
+above, and `Booking-Already-Cancelled: false`.
+
+**The caller acts for the booker.** The API cancels as the booker's own
+cancel link does, not as the host's dashboard does. So the booker's rules
+apply:
+
+- A booking can be cancelled until its meeting starts. A meeting that has
+  started or is over is `409 not_cancellable` with `reason` `started` or
+  `past`. Synantesis has no other minimum notice for a cancellation.
+- A booking held for the host's approval is withdrawn: the hold is
+  released and the request is cancelled.
+- A `completed` or `expired` booking is `409 not_cancellable`.
+- The attendee and the host get the usual cancellation emails, with the
+  cancelled calendar invitation. The host's calendar event and the video
+  room are removed, and the reminders are dropped.
+- The host's `meeting.cancelled` webhooks fire, and Slack and Telegram are
+  told. Those carry the `reason` (the cancellation emails do not).
+- Group bookings and bookings only their host may manage cannot be made
+  through the API, so they never reach this route. Their host cancels them
+  from the dashboard.
+- Paid bookings cannot be made through the API either. When they can, the
+  booker's refund rules will apply: withdrawing a held paid request refunds
+  it, and cancelling a confirmed paid booking refunds nothing by itself.
+  The host's cancellation email says what they still hold, and the host
+  refunds from the dashboard.
+
+**Idempotent.** No `Idempotency-Key` is needed. Cancelling a booking that is
+already `cancelled` (by this route, the booker's link, the host, or a
+decline) changes nothing, sends nothing and answers `200` with the booking
+and `Booking-Already-Cancelled: true`. The first `reason` stays. So after a
+timeout or a `5xx`, retry.
+
 ## Idempotency
+
+This section is about creating and moving bookings; cancelling is
+idempotent by itself (see above).
 
 Every `POST …/bookings` and `POST …/reschedule` needs an `Idempotency-Key`
 header. Use a new random value, such as a UUID, for each booking or move
