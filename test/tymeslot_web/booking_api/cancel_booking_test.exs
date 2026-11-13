@@ -104,17 +104,26 @@ defmodule TymeslotWeb.BookingApi.CancelBookingTest do
       assert meeting.cancellation_reason == "No longer needed"
     end
 
-    test "another credential of the page that may cancel reaches the booking", ctx do
+    test "another credential of the page may read the booking but not cancel it", ctx do
       id = book(ctx)
 
       {:ok, _revoked} = BookingApi.revoke(ctx.credential.id)
 
       {:ok, _new, token} =
-        BookingApi.issue(ctx.page.id, "Rotated", operations: ["bookings:cancel"])
+        BookingApi.issue(ctx.page.id, "Rotated", operations: ["bookings:read", "bookings:cancel"])
 
       conn = cancel(%{ctx | token: token}, id)
 
-      assert %{"data" => %{"status" => "cancelled", "links" => nil}} = json_response(conn, 200)
+      assert error_code(conn, 404) == "not_found"
+      assert meeting_of(id).status != :cancelled
+      refute_enqueued(worker: EmailWorker, args: %{"action" => "send_cancellation_emails"})
+
+      read =
+        build_conn()
+        |> api(token)
+        |> get("/api/v1/pages/#{ctx.page.id}/bookings/#{id}")
+
+      assert %{"data" => %{"id" => ^id, "links" => nil}} = json_response(read, 200)
     end
   end
 

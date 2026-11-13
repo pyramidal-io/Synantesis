@@ -268,7 +268,7 @@ defmodule TymeslotWeb.BookingApi.RescheduleBookingTest do
 
       assert %{
                "error" => %{
-                 "code" => "booking_not_reschedulable",
+                 "code" => "not_reschedulable",
                  "details" => %{"reason" => "cancelled"}
                }
              } = json_response(conn, 409)

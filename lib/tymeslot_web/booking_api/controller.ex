@@ -415,7 +415,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
   end
 
   defp error(conn, {:not_reschedulable, reason}) do
-    Errors.send_error(conn, 409, "booking_not_reschedulable", "This booking cannot be moved.",
+    Errors.send_error(conn, 409, "not_reschedulable", "This booking cannot be moved.",
       details: %{reason: Atom.to_string(reason)}
     )
   end

@@ -31,6 +31,10 @@ defmodule Tymeslot.BookingApi.Bookings do
   as the booker's cancel link runs it): the same time rule, emails,
   calendar removal, reminder clean-up and webhooks. Cancelling a cancelled
   booking is not an error: it answers with the booking as it is.
+
+  The credential that made a booking acts as its booker: only it may move or
+  cancel the booking, as only it gets the booker's links. The page's other
+  credentials may read it.
   """
 
   alias Tymeslot.BookingApi.BookingRequest
@@ -284,8 +288,9 @@ defmodule Tymeslot.BookingApi.Bookings do
 
   @doc """
   Cancels the booking `id` on `scope`'s page on its booker's behalf, with
-  `request`'s reason. Any credential of the page that may cancel reaches
-  the bookings `get/2` reaches.
+  `request`'s reason. Only the credential that made the booking may cancel
+  it, as only it may move it (`own/2`). The page's other credentials still
+  read it (`get/2`).
 
   `{:ok, :cancelled, booking}` when this call cancelled it,
   `{:ok, :already_cancelled, booking}` when it was cancelled before (by the
@@ -295,7 +300,7 @@ defmodule Tymeslot.BookingApi.Bookings do
   @spec cancel(Scope.t(), String.t(), CancelRequest.t()) ::
           {:ok, :cancelled | :already_cancelled, booking()} | {:error, cancel_error()}
   def cancel(%Scope{} = scope, id, %CancelRequest{} = request) when is_binary(id) do
-    with {:ok, booking} <- get(scope, id) do
+    with {:ok, booking} <- own(scope, id) do
       cancel_booking(booking, request.reason, :first)
     end
   end
