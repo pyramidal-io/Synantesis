@@ -129,6 +129,16 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPaletteTest do
       refute first.deep == second.deep
     end
 
+    test "several accents in use side by side each keep their own family" do
+      a = BrandPalette.derive("#7c3aed")
+      b = BrandPalette.derive("#e11d48")
+
+      for _round <- 1..3 do
+        assert BrandPalette.derive("#7c3aed") == a
+        assert BrandPalette.derive("#e11d48") == b
+      end
+    end
+
     test "repeated derivation of the same seed is stable" do
       assert BrandPalette.derive("#7c3aed") == BrandPalette.derive("#7c3aed")
     end

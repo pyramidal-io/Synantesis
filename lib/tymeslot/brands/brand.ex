@@ -14,10 +14,14 @@ defmodule Tymeslot.Brands.Brand do
   the sender each have to be verified first (`Tymeslot.Brands.Verifications`),
   and a verification holds for the exact value verified: configuring another
   hostname or address needs a new one.
+
+  `logo` (an absolute path to a PNG) and `accent` (a `#rrggbb` colour) are
+  optional. The mail of a branded booking uses them in place of the
+  instance's email logo and accent; a brand without one gets the instance's.
   """
 
   @enforce_keys [:key, :name, :host, :booking_page_id, :from_name, :from_email]
-  defstruct @enforce_keys
+  defstruct @enforce_keys ++ [logo: nil, accent: nil]
 
   @type t :: %__MODULE__{
           key: String.t(),
@@ -25,7 +29,9 @@ defmodule Tymeslot.Brands.Brand do
           host: String.t(),
           booking_page_id: pos_integer(),
           from_name: String.t(),
-          from_email: String.t()
+          from_email: String.t(),
+          logo: String.t() | nil,
+          accent: String.t() | nil
         }
 
   @doc "The brand's origin, which every attendee-facing link of its bookings uses."

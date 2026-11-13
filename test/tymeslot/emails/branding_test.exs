@@ -256,6 +256,118 @@ defmodule Tymeslot.Emails.BrandingTest do
     end
   end
 
+  describe "per-brand logo and accent" do
+    import Tymeslot.BrandTestHelpers, only: [brand: 3]
+
+    alias Tymeslot.Emails.Sender
+
+    defp brand_logo(bytes), do: temp_file(bytes)
+
+    defp rendered_under(brand, fun) do
+      if brand, do: Sender.with_sender(Sender.for_brand(brand), fun), else: fun.()
+    end
+
+    defp snapshot do
+      %{
+        accent: Branding.accent(),
+        family: BrandPalette.family(),
+        logo: Branding.logo_bytes(),
+        name: Branding.brand_name(),
+        css: CSS.dark_mode_styles()
+      }
+    end
+
+    setup do
+      {:ok, _settings} = AppSettings.update(%{email_brand_accent: "#0f172a"})
+      {:ok, _relative} = Branding.store_logo(png_path())
+
+      acme_logo = brand_logo(png_bytes() <> "acme")
+      zed_logo = brand_logo(png_bytes() <> "zed")
+
+      %{
+        acme: brand("acme", 1, logo: acme_logo, accent: "#7c3aed"),
+        zed: brand("zed", 2, logo: zed_logo, accent: "#e11d48"),
+        plain: brand("plain", 3, [])
+      }
+    end
+
+    test "each brand's mail gets its own logo and accent, and unbranded mail the instance's",
+         %{acme: acme, zed: zed} do
+      a = rendered_under(acme, &snapshot/0)
+      z = rendered_under(zed, &snapshot/0)
+      none = rendered_under(nil, &snapshot/0)
+
+      assert a.accent == "#7c3aed"
+      assert z.accent == "#e11d48"
+      assert none.accent == "#0f172a"
+
+      assert a.family.accent == "#7c3aed"
+      assert z.family.accent == "#e11d48"
+      assert none.family.accent == "#0f172a"
+
+      assert a.logo == {:ok, png_bytes() <> "acme"}
+      assert z.logo == {:ok, png_bytes() <> "zed"}
+      assert none.logo == {:ok, png_bytes()}
+
+      assert a.name == "Brand ACME"
+      assert a.css =~ BrandPalette.derive("#7c3aed").deep
+      refute none.css =~ BrandPalette.derive("#7c3aed").deep
+
+      # Switching back and forth does not serve a stale family.
+      assert rendered_under(acme, &snapshot/0) == a
+      assert rendered_under(nil, &snapshot/0) == none
+    end
+
+    test "a brand without a logo or accent keeps the instance's", %{plain: plain} do
+      plain_look = Map.delete(rendered_under(plain, &snapshot/0), :name)
+      instance_look = Map.delete(rendered_under(nil, &snapshot/0), :name)
+
+      assert plain_look == instance_look
+    end
+
+    test "a brand's missing logo falls back to the instance's", %{acme: acme} do
+      File.rm!(acme.logo)
+
+      capture_log(fn ->
+        assert rendered_under(acme, &Branding.logo_bytes/0) == {:ok, png_bytes()}
+      end)
+    end
+
+    test "rendered mail carries the brand's accent and name, with the footer attribution fixed",
+         %{acme: acme, zed: zed} do
+      render = fn brand ->
+        rendered_under(brand, fn ->
+          Layouts.transactional_layout(
+            "<mj-section><mj-column><mj-text>Body</mj-text></mj-column></mj-section>",
+            name: "Jane Smith",
+            intent: :confirmed,
+            eyebrow: "Confirmed"
+          )
+        end)
+      end
+
+      acme_mjml = render.(acme)
+      zed_mjml = render.(zed)
+      none_mjml = render.(nil)
+
+      assert acme_mjml =~ BrandPalette.derive("#7c3aed").deep
+      assert acme_mjml =~ ~s(alt="Brand ACME")
+      refute acme_mjml =~ BrandPalette.derive("#e11d48").deep
+      assert zed_mjml =~ BrandPalette.derive("#e11d48").deep
+      assert none_mjml =~ BrandPalette.derive("#0f172a").deep
+      refute none_mjml =~ BrandPalette.derive("#7c3aed").deep
+
+      for mjml <- [acme_mjml, zed_mjml, none_mjml] do
+        assert mjml =~ ~r/Sent with care by\s*<a [^>]*>Synantesis<\/a>/
+      end
+    end
+
+    test "attached mail carries the brand's logo bytes", %{acme: acme} do
+      email = rendered_under(acme, fn -> MjmlEmail.attach_logo(MjmlEmail.base_email()) end)
+      assert Enum.any?(email.attachments, &(&1.data == png_bytes() <> "acme"))
+    end
+  end
+
   describe "logo_url/0" do
     test "is nil without a configured logo" do
       assert Branding.logo_url() == nil

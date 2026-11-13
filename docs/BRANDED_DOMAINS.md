@@ -4,7 +4,8 @@ One Synantesis instance can serve several brands from one organiser's
 scheduling data. Each brand has:
 
 - its own HTTPS hostname, which shows one booking page;
-- its own sender, from which that page's booking mail goes out.
+- its own sender, from which that page's booking mail goes out;
+- optionally its own email logo and accent colour.
 
 The canonical host (`PHX_HOST`) keeps the dashboard, sign-in, OAuth callbacks,
 webhooks and every page that is not a brand's.
@@ -31,6 +32,12 @@ The key decides the booking's identity from then on:
   booking-request and refund mail goes out from the brand's sender. This
   covers mail to the booker, the guests and the host. The mail names the
   brand, and its logo links to the brand's host.
+- **Logo and accent.** The same mail shows the brand's `logo` and uses the
+  brand's `accent` for its stage band, buttons and links, when the brand sets
+  them. A brand without a `logo` shows the instance's email logo; one without
+  an `accent` uses the instance's accent. Mail with no brand is unchanged. The
+  footer attribution ("Sent with care by Synantesis") is the same for every
+  brand and cannot be configured.
 - **Reply-To.** It is unchanged: it is the other party of the booking.
 - **Other mail.** Account, poll, integration and operator mail keeps the
   instance sender.
@@ -69,7 +76,9 @@ Write the brands to a JSON file and point `SYNANTESIS_BRANDS_FILE` at it.
       "host": "book.acme.example",
       "booking_page_id": 12,
       "from_name": "Acme Coaching",
-      "from_email": "bookings@acme.example"
+      "from_email": "bookings@acme.example",
+      "logo": "/etc/synantesis/acme-logo.png",
+      "accent": "#7c3aed"
     }
   ]
 }
@@ -80,8 +89,17 @@ Write the brands to a JSON file and point `SYNANTESIS_BRANDS_FILE` at it.
   shows each brand's page as `username/slug`.
 - Keys, hosts and pages are each unique across brands. No host may be the
   canonical host.
-- Every field is required. An unknown field, a bad value or an unreadable file
-  stops the boot with the reason.
+- `logo` and `accent` are optional. Every other field is required. An unknown
+  field, a bad value or an unreadable file stops the boot with the reason.
+- `logo` is the absolute path of a PNG file, at most 512 KiB, readable by the
+  app at boot. Keep the file on a volume that survives a rebuild. If the file
+  disappears later, the brand's mail falls back to the instance's logo and a
+  warning is logged. Use a wide logo on a transparent or light background; the
+  mail shows it at 150 px wide.
+- `accent` is a `#rrggbb` colour (`#rgb` is accepted). It works as the
+  instance accent does (admin settings, email branding): the accent itself is
+  kept as given, and the darker band, link and text colours are derived from
+  it and darkened until they stay readable.
 
 Keep the file with the deployment's other configuration under version
 control. A configured brand routes nothing and sends nothing until it is

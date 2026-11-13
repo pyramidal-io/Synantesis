@@ -11,13 +11,18 @@ defmodule Tymeslot.Brands.Config do
             "host": "book.acme.example",
             "booking_page_id": 12,
             "from_name": "Acme Coaching",
-            "from_email": "bookings@acme.example"
+            "from_email": "bookings@acme.example",
+            "logo": "/etc/synantesis/acme-logo.png",
+            "accent": "#7c3aed"
           }
         ]
       }
 
-  Every field is required and no other is accepted, so a misspelt field
-  stops the boot instead of being ignored. Keys, hostnames and pages are
+  Every field but `logo` and `accent` is required, and no other is accepted,
+  so a misspelt field stops the boot instead of being ignored. `logo` is the
+  absolute path of a PNG file that exists and is readable now, at most
+  512 KiB; `accent` is a `#rrggbb` colour. Both default to nil, and the
+  instance's email logo and accent apply then. Keys, hostnames and pages are
   each unique across brands: a page reached through two brands could not
   say whose booking it took. No hostname may be the canonical host
   (`PHX_HOST`), which keeps the dashboard, sign-in and OAuth callbacks.
@@ -28,8 +33,12 @@ defmodule Tymeslot.Brands.Config do
   """
 
   alias Tymeslot.Brands.Brand
+  alias Tymeslot.Utils.Colour
 
-  @fields ~w(key name host booking_page_id from_name from_email)
+  @required ~w(key name host booking_page_id from_name from_email)
+  @optional ~w(logo accent)
+  @png_signature <<137, 80, 78, 71, 13, 10, 26, 10>>
+  @max_logo_bytes 512 * 1024
   @key_format ~r/\A[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\z/
   @label_format ~r/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/
   @email_format ~r/\A[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+\z/
@@ -109,7 +118,8 @@ defmodule Tymeslot.Brands.Config do
          {:ok, host} <- host(entry["host"]),
          {:ok, page_id} <- page_id(entry["booking_page_id"]),
          {:ok, from_name} <- text(entry["from_name"], "from_name"),
-         {:ok, from_email} <- email(entry["from_email"]) do
+         {:ok, from_email} <- email(entry["from_email"]),
+         {:ok, look} <- look(entry) do
       {:ok,
        %Brand{
          key: key,
@@ -117,15 +127,25 @@ defmodule Tymeslot.Brands.Config do
          host: host,
          booking_page_id: page_id,
          from_name: from_name,
-         from_email: from_email
+         from_email: from_email,
+         logo: look.logo,
+         accent: look.accent
        }}
+    end
+  end
+
+  # The optional email look of a brand.
+  defp look(entry) do
+    with {:ok, logo} <- logo(entry["logo"]),
+         {:ok, accent} <- accent(entry["accent"]) do
+      {:ok, %{logo: logo, accent: accent}}
     end
   end
 
   defp build(_entry), do: {:error, "expected an object"}
 
   defp known_fields(entry) do
-    case {Map.keys(entry) -- @fields, @fields -- Map.keys(entry)} do
+    case {Map.keys(entry) -- (@required ++ @optional), @required -- Map.keys(entry)} do
       {[], []} -> :ok
       {[], missing} -> {:error, "missing " <> Enum.join(missing, ", ")}
       {unknown, _missing} -> {:error, "unknown fields " <> Enum.join(Enum.sort(unknown), ", ")}
@@ -201,6 +221,35 @@ defmodule Tymeslot.Brands.Config do
   end
 
   defp email(_email), do: {:error, "from_email must be a string"}
+
+  defp logo(nil), do: {:ok, nil}
+
+  defp logo(path) when is_binary(path) do
+    with :ok <- absolute(path),
+         {:ok, %File.Stat{type: :regular, size: size}} <- File.stat(path),
+         true <- size <= @max_logo_bytes,
+         {:ok, @png_signature <> _rest} <- File.read(path) do
+      {:ok, path}
+    else
+      _invalid ->
+        {:error, "logo must be an absolute path to a readable PNG file of at most 512 KiB"}
+    end
+  end
+
+  defp logo(_path), do: {:error, "logo must be a string"}
+
+  defp absolute(path), do: if(Path.type(path) == :absolute, do: :ok, else: :error)
+
+  defp accent(nil), do: {:ok, nil}
+
+  defp accent(hex) when is_binary(hex) do
+    case Colour.cast_hex(hex) do
+      {:ok, normalised} -> {:ok, normalised}
+      :error -> {:error, "accent must be a #rrggbb colour"}
+    end
+  end
+
+  defp accent(_hex), do: {:error, "accent must be a string"}
 
   defp unique(brands, field) do
     case brands
