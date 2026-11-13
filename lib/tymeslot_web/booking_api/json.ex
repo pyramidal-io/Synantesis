@@ -108,8 +108,11 @@ defmodule TymeslotWeb.BookingApi.JSON do
   end
 
   @doc """
-  A booking made through the API, as `GET` and `POST` return it. `links`
-  and `location.display` only for the credential that made it (`own?`).
+  A booking made through the API, as `GET`, `POST` and a reschedule return
+  it. `links` and `location.display` only for the credential that made it
+  (`own?`). `reschedule_requested_at` is when the host asked the booker to
+  pick another time (`Tymeslot.Bookings.RescheduleRequest`), until a move
+  answers it.
   """
   @spec booking(%{id: String.t(), meeting: MeetingSchema.t(), own?: boolean()}, Scope.t()) ::
           map()
@@ -125,6 +128,7 @@ defmodule TymeslotWeb.BookingApi.JSON do
         duration_minutes: meeting.duration,
         timezone: meeting.attendee_timezone,
         approval: approval(meeting),
+        reschedule_requested_at: iso(meeting.reschedule_requested_at),
         location: %{
           kind: kind(meeting.location_kind),
           display: if(own?, do: meeting.location)

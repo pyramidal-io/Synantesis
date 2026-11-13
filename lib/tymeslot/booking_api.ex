@@ -1,8 +1,8 @@
 defmodule Tymeslot.BookingApi do
   @moduledoc """
   The REST booking API: a supported way for an integration to list a booking
-  page's meeting types, read their free times, book them and cancel the
-  bookings it made (docs/BOOKING_API.md).
+  page's meeting types, read their free times, book them, and cancel or move
+  the bookings it made (docs/BOOKING_API.md).
 
   An integration calls it with a bearer credential the operator issued
   (`Tymeslot.Release.BookingApi`). Each credential is bound to one owner and
@@ -20,8 +20,9 @@ defmodule Tymeslot.BookingApi do
   hold bookings for the host's approval. Paid and group types are listed,
   marked unsupported, and refused.
 
-  A booking is cancelled on its booker's behalf, by the booker's rules
-  (`Tymeslot.BookingApi.Bookings.cancel/3`).
+  A booking is cancelled or moved on its booker's behalf, by the booker's
+  rules (`Tymeslot.BookingApi.Bookings.cancel/3`,
+  `Tymeslot.BookingApi.Bookings.reschedule/4`).
 
   The whole API is off unless the operator turns it on
   (`SYNANTESIS_BOOKING_API`, `enabled?/0`). Turned off, every route answers
@@ -38,7 +39,10 @@ defmodule Tymeslot.BookingApi do
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Profiles.ProfileSchema
 
-  @operations ~w(meeting_types:read availability:read bookings:create bookings:read bookings:cancel)
+  @operations ~w(
+    meeting_types:read availability:read bookings:create bookings:read bookings:cancel
+    bookings:reschedule
+  )
 
   # Tokens are "syn_" and 32 random bytes, URL-safe base64 without padding.
   @token_prefix "syn_"

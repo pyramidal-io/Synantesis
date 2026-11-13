@@ -328,9 +328,13 @@ defmodule Tymeslot.BookingApi.BookingRequest do
     |> InputProcessor.validate_form(BookerFields.spec())
   end
 
-  # In UTC. Zero fractional seconds are dropped, so `…:00.000Z` and `…:00Z`
-  # are one request; a real fraction is kept, and no slot starts there.
-  defp parse_start(value) do
+  @doc """
+  `value`, an RFC 3339 timestamp with an offset, in UTC, or `:error`. Zero
+  fractional seconds are dropped, so `…:00.000Z` and `…:00Z` are one
+  request; a real fraction is kept, and no slot starts there.
+  """
+  @spec parse_start(String.t()) :: {:ok, DateTime.t()} | :error
+  def parse_start(value) do
     case DateTime.from_iso8601(value) do
       {:ok, %DateTime{microsecond: {0, _precision}} = datetime, _offset} ->
         {:ok, DateTime.truncate(datetime, :second)}
@@ -343,7 +347,9 @@ defmodule Tymeslot.BookingApi.BookingRequest do
     end
   end
 
-  defp valid_timezone?(zone),
+  @doc "Whether `zone` is an IANA timezone the API accepts."
+  @spec valid_timezone?(String.t()) :: boolean()
+  def valid_timezone?(zone),
     do: String.length(zone) <= @max_timezone_length and Timezones.valid?(zone)
 
   defp short_string?(value, max),

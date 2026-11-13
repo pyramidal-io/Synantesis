@@ -1,6 +1,7 @@
 defmodule Tymeslot.BookingApi.Bookings do
   @moduledoc """
-  Creating, reading and cancelling bookings through the REST booking API.
+  Creating, reading, cancelling and moving bookings through the REST booking
+  API.
 
   A booking is created through the booking page's own path
   (`Tymeslot.Bookings.Create.execute/3`), so it is held to the same schedule,
@@ -16,6 +17,15 @@ defmodule Tymeslot.BookingApi.Bookings do
   the first request made, whatever has changed since, and the booking
   transaction records the key with the meeting it made.
 
+  A booking is moved through the booker's own reschedule path
+  (`Tymeslot.Bookings.Reschedule.execute/4`): the caller acts as the booker,
+  so the new time is held to what the reschedule page would offer them (the
+  schedule, booking window, minimum notice, limits and a fresh calendar
+  check), the booking keeps its id, length, location, answers and guests,
+  and the move sets off the same "rescheduled" emails, calendar update,
+  reminders and webhooks. A move carries its own idempotency key, recorded
+  in the reschedule's transaction.
+
   A booking is cancelled on its booker's behalf, through the booker's own
   path (`Tymeslot.Bookings.Cancel.execute/2` without `caller: :organizer`,
   as the booker's cancel link runs it): the same time rule, emails,
@@ -27,20 +37,27 @@ defmodule Tymeslot.BookingApi.Bookings do
   alias Tymeslot.BookingApi.CancelRequest
   alias Tymeslot.BookingApi.Catalog
   alias Tymeslot.BookingApi.Idempotency
+  alias Tymeslot.BookingApi.MoveRequest
   alias Tymeslot.BookingApi.RequestSchema
   alias Tymeslot.BookingApi.Scope
   alias Tymeslot.BookingApi.Slots
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.Bookings.Errors
   alias Tymeslot.Bookings.LocationValidation
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.CustomFields
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Security.RateLimiter
 
+  require Logger
+
   @operation "bookings:create"
+  @reschedule "bookings:reschedule"
 
   @typedoc """
   A booking as the API returns it: its API id, its meeting, and whether the
@@ -61,6 +78,18 @@ defmodule Tymeslot.BookingApi.Bookings do
           | :availability_unverifiable
           | :host_calendar_disconnected
           | :booking_failed
+
+  @type reschedule_error ::
+          :not_found
+          | {:validation, BookingRequest.errors()}
+          | {:not_reschedulable, atom()}
+          | {:slot_unavailable, atom()}
+          | :idempotency_key_reused
+          | {:idempotency_key_in_use, pos_integer()}
+          | {:rate_limited, String.t()}
+          | :availability_unverifiable
+          | :host_calendar_disconnected
+          | :reschedule_failed
 
   @typedoc """
   Why a booking cannot be cancelled: its time or status (`started`, `past`,
@@ -101,6 +130,156 @@ defmodule Tymeslot.BookingApi.Bookings do
     else
       _missing -> {:error, :not_found}
     end
+  end
+
+  @doc """
+  Moves the booking `id` to the time `request` asks for, once per
+  idempotency `key`. Only the credential that made the booking may move it:
+  a move acts as its booker, as the booker's links do, and those go to that
+  credential alone (`TymeslotWeb.BookingApi.JSON.booking/2`).
+
+  `{:ok, :rescheduled, booking}` for a move made now, `{:ok, :replayed,
+  booking}` for a key whose move was already made by an equivalent request.
+  Either way the booking is returned as it stands.
+  """
+  @spec reschedule(Scope.t(), String.t(), String.t(), MoveRequest.t()) ::
+          {:ok, :rescheduled | :replayed, booking()} | {:error, reschedule_error()}
+  def reschedule(%Scope{} = scope, id, key, %MoveRequest{} = request)
+      when is_binary(id) and is_binary(key) do
+    with {:ok, booking} <- own(scope, id) do
+      case Idempotency.claim(
+             scope,
+             @reschedule,
+             key,
+             MoveRequest.fingerprint(booking.id, request)
+           ) do
+        {:replay, _row} -> replay_move(scope, booking.id)
+        {:error, :key_reused} -> {:error, :idempotency_key_reused}
+        {:error, {:in_progress, seconds}} -> {:error, {:idempotency_key_in_use, seconds}}
+        {:claimed, claim} -> move_under(scope, booking, key, claim, request)
+      end
+    end
+  end
+
+  @doc """
+  The booking `id` if `scope`'s credential made it, or `:not_found`: the
+  bookings it may act on as their booker.
+  """
+  @spec own(Scope.t(), String.t()) :: {:ok, booking()} | {:error, :not_found}
+  def own(%Scope{} = scope, id) when is_binary(id) do
+    case get(scope, id) do
+      {:ok, %{own?: true} = booking} -> {:ok, booking}
+      _missing_or_another_credentials -> {:error, :not_found}
+    end
+  end
+
+  # The key's move was made; the booking is answered as it stands now.
+  defp replay_move(scope, id) do
+    case get(scope, id) do
+      {:ok, booking} -> {:ok, :replayed, booking}
+      {:error, :not_found} -> {:error, :not_found}
+    end
+  end
+
+  # As `book_under/4`: the claim is given back on every path that moved
+  # nothing, and a request whose claim was taken over by one that made the
+  # move answers with that move.
+  defp move_under(scope, booking, key, claim, request) do
+    result =
+      try do
+        move(scope, booking, claim, request)
+      catch
+        kind, reason ->
+          Idempotency.release(claim)
+          :erlang.raise(kind, reason, __STACKTRACE__)
+      end
+
+    case result do
+      {:ok, meeting} ->
+        {:ok, :rescheduled, %{booking | meeting: meeting}}
+
+      {:error, _reason} = error ->
+        Idempotency.release(claim)
+
+        case Idempotency.completed_key(scope, @reschedule, key) do
+          %RequestSchema{} -> replay_move(scope, booking.id)
+          nil -> error
+        end
+    end
+  end
+
+  defp move(scope, %{meeting: meeting}, claim, request) do
+    with :ok <- same_length(meeting, request),
+         :ok <- moved(meeting, request),
+         {:ok, date, label} <- local_slot(request),
+         :ok <- charge(:booking_api_reschedule, scope.credential.id) do
+      params = %{
+        date: date,
+        time: label,
+        duration: meeting.duration,
+        user_timezone: request.timezone
+      }
+
+      meeting.uid
+      |> Reschedule.execute(params, Scope.owner_id(scope),
+        record: &Idempotency.complete(claim, &1.id)
+      )
+      |> moved_result(Scope.owner_id(scope))
+    end
+  end
+
+  # The booker's reschedule keeps the booking's length
+  # (`Tymeslot.Bookings.Validation.prepare_new_times/4`); a request for
+  # another length is refused rather than quietly booked at the old one.
+  defp same_length(_meeting, %MoveRequest{duration_minutes: nil}), do: :ok
+  defp same_length(%{duration: minutes}, %MoveRequest{duration_minutes: minutes}), do: :ok
+
+  defp same_length(%{duration: minutes}, _request),
+    do:
+      validation(
+        "duration_minutes",
+        "must be the booking's length (#{minutes} minutes): a reschedule keeps it"
+      )
+
+  # A move to the time the booking already has would only send everyone the
+  # same time again. A booking whose host asked for another time has given
+  # its slot up, so the booker may take the same time back.
+  defp moved(%{reschedule_requested_at: %DateTime{}}, _request), do: :ok
+
+  defp moved(%{start_time: start}, %MoveRequest{start: start_requested}) do
+    if DateTime.compare(start, start_requested) == :eq,
+      do: validation("start", "is the booking's current start"),
+      else: :ok
+  end
+
+  defp moved_result({:ok, %MeetingSchema{} = meeting}, _owner_id), do: {:ok, meeting}
+  defp moved_result({:error, reason}, owner_id), do: {:error, reschedule_error(reason, owner_id)}
+
+  # The booker's reschedule's classified reasons (`Tymeslot.Bookings.Errors`),
+  # as the API's errors.
+  defp reschedule_error(:meeting_not_found, _owner_id), do: :not_found
+  defp reschedule_error({:not_reschedulable, state}, _owner_id), do: {:not_reschedulable, state}
+  defp reschedule_error(:managed_by_host, _owner_id), do: {:not_reschedulable, :managed_by_host}
+
+  defp reschedule_error(:group_meeting_not_reschedulable, _owner_id),
+    do: {:not_reschedulable, :group}
+
+  defp reschedule_error(:availability_unverifiable, owner_id),
+    do: Errors.classify_availability_error(:availability_unverifiable, owner_id)
+
+  # Anything else is a failure the booker's reschedule does not expect, and
+  # its reason is logged here, where it is still known.
+  defp reschedule_error(reason, _owner_id) do
+    case creation_error(reason) do
+      error when error in [:booking_failed, :not_found] -> unexpected(reason)
+      {:unsupported_meeting_type, _reason} -> unexpected(reason)
+      error -> error
+    end
+  end
+
+  defp unexpected(reason) do
+    Logger.error("Booking API reschedule failed", reason: LogFormat.reason(reason))
+    :reschedule_failed
   end
 
   @doc """
