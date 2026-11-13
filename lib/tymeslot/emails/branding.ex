@@ -80,11 +80,18 @@ defmodule Tymeslot.Emails.Branding do
   end
 
   @doc """
-  The configured brand accent as a normalised hex string, or `nil` when the
-  instance has not set one and the stock turquoise applies.
+  The brand accent as a normalised hex string, or `nil` when none is set and
+  the stock turquoise applies. The mail of a branded booking uses its
+  brand's accent when the brand has one; everything else uses the
+  instance's.
   """
   @spec accent() :: String.t() | nil
-  def accent, do: AppSettings.get(:email_brand_accent)
+  def accent do
+    case Sender.current_brand() do
+      %Brand{accent: accent} when is_binary(accent) -> accent
+      _unbranded_or_plain -> AppSettings.get(:email_brand_accent)
+    end
+  end
 
   @doc """
   The hand-tuned turquoise family emails fall back to when no accent is
@@ -132,7 +139,9 @@ defmodule Tymeslot.Emails.Branding do
   end
 
   @doc """
-  Absolute path to the custom logo, or `nil` when none is configured.
+  Absolute path to the custom logo, or `nil` when none is configured: the
+  brand's logo while a branded booking's mail renders and the brand has one,
+  else the instance's.
 
   Returns `nil` rather than raising when the setting points at a file that is
   no longer on disk, so a logo deleted out from under the app degrades to the
@@ -140,9 +149,28 @@ defmodule Tymeslot.Emails.Branding do
   """
   @spec custom_logo_path() :: String.t() | nil
   def custom_logo_path do
+    case brand_logo_path() do
+      nil -> instance_logo_path()
+      path -> path
+    end
+  end
+
+  defp instance_logo_path do
     case configured_logo_relative_path() do
       nil -> nil
       relative -> Path.join(Uploads.root(), relative)
+    end
+  end
+
+  # A brand's logo was checked when the configuration loaded. A file that
+  # has gone since falls back to the instance's logo, like the instance's
+  # own does to the stock one, and is reported once.
+  defp brand_logo_path do
+    with %Brand{logo: path} when is_binary(path) <- Sender.current_brand(),
+         true <- path_on_disk?(path) do
+      path
+    else
+      _no_brand_logo -> nil
     end
   end
 
@@ -161,7 +189,10 @@ defmodule Tymeslot.Emails.Branding do
 
   defp logo_on_disk?(relative) do
     path = Path.join(Uploads.root(), relative)
+    path_on_disk?(path)
+  end
 
+  defp path_on_disk?(path) do
     if File.regular?(path) do
       true
     else

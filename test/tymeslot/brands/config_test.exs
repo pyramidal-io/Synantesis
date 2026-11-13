@@ -3,6 +3,8 @@ defmodule Tymeslot.Brands.ConfigTest do
 
   @moduletag :bookings
 
+  import ExUnit.Callbacks, only: [on_exit: 1]
+
   alias Tymeslot.Brands.Brand
   alias Tymeslot.Brands.Config
 
@@ -118,6 +120,52 @@ defmodule Tymeslot.Brands.ConfigTest do
   test "load!/2 raises on an invalid configuration, naming the problem" do
     assert_raise ArgumentError, ~r/invalid branded domain configuration: not JSON/, fn ->
       Config.load!("{", @canonical)
+    end
+  end
+
+  describe "logo and accent" do
+    @png <<137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0>>
+
+    defp tmp_file(bytes) do
+      path = Path.join(System.tmp_dir!(), "brand-logo-#{System.unique_integer([:positive])}")
+      File.write!(path, bytes)
+      on_exit(fn -> File.rm(path) end)
+      path
+    end
+
+    test "are optional, and nil when absent" do
+      assert {:ok, [%Brand{logo: nil, accent: nil}]} = Config.parse(json([brand()]), @canonical)
+    end
+
+    test "are read, the accent normalised" do
+      logo = tmp_file(@png)
+
+      assert {:ok, [%Brand{logo: ^logo, accent: "#7c3aed"}]} =
+               Config.parse(json([brand(%{"logo" => logo, "accent" => "#7C3AED"})]), @canonical)
+    end
+
+    test "refuse a logo that is no readable absolute PNG path" do
+      msg = "brand 1: logo must be an absolute path to a readable PNG file of at most 512 KiB"
+
+      for logo <- ["relative.png", "/no/such/logo.png", tmp_file("GIF89a"), System.tmp_dir!()] do
+        assert {:error, ^msg} = Config.parse(json([brand(%{"logo" => logo})]), @canonical)
+      end
+
+      big = tmp_file(@png <> :binary.copy(<<0>>, 512 * 1024))
+      assert {:error, ^msg} = Config.parse(json([brand(%{"logo" => big})]), @canonical)
+
+      assert {:error, "brand 1: logo must be a string"} =
+               Config.parse(json([brand(%{"logo" => 5})]), @canonical)
+    end
+
+    test "refuse an accent that is no #rrggbb colour" do
+      for accent <- ["purple", "7c3aed", "#7c3aed80", ""] do
+        assert {:error, "brand 1: accent must be a #rrggbb colour"} =
+                 Config.parse(json([brand(%{"accent" => accent})]), @canonical)
+      end
+
+      assert {:error, "brand 1: accent must be a string"} =
+               Config.parse(json([brand(%{"accent" => 5})]), @canonical)
     end
   end
 end

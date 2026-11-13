@@ -51,9 +51,14 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   ## Caching
 
   Derivation runs a bounded darkening loop, and `Tokens.intent/1` is called
-  several times per rendered email. The result is memoised in a single
-  `:persistent_term` slot keyed by the seed, so a stable accent derives once
-  per boot and a changed accent simply replaces the slot.
+  several times per rendered email. Results are memoised in a single
+  `:persistent_term` slot holding a small map keyed by seed, because the
+  instance's accent and each branded domain's accent are in use side by side
+  (`Branding.accent/0` picks by the booking's brand). A stable accent derives
+  once per boot. The map is capped: past `@cache_limit` seeds it restarts
+  with the newest, so an admin retuning the instance accent cannot grow it
+  without bound. Two processes may race on the slot; the loser's entry is
+  simply derived again.
   """
 
   alias Tymeslot.Emails.Branding
@@ -89,7 +94,8 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   @ink_min_contrast 4.5
   @band_min_contrast 4.5
 
-  @cache_key {__MODULE__, :derived_family}
+  @cache_key {__MODULE__, :derived_families}
+  @cache_limit 32
 
   @doc "The near-white text colour drawn on a stage band."
   @spec band_text() :: String.t()
@@ -130,13 +136,16 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   end
 
   defp cached(hex) do
-    case :persistent_term.get(@cache_key, nil) do
-      {^hex, family} ->
+    entries = :persistent_term.get(@cache_key, %{})
+
+    case entries do
+      %{^hex => family} ->
         family
 
-      _stale_or_missing ->
+      _missing ->
         family = build(hex)
-        :persistent_term.put(@cache_key, {hex, family})
+        kept = if map_size(entries) >= @cache_limit, do: %{}, else: entries
+        :persistent_term.put(@cache_key, Map.put(kept, hex, family))
         family
     end
   end
