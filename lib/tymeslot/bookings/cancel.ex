@@ -36,6 +36,9 @@ defmodule Tymeslot.Bookings.Cancel do
       announcement depends on something it has yet to do (a refund the
       cancellation email reports on). That caller owes an `announce/1` once it
       has settled. Defaults to `true`.
+    * `:reason` - why the meeting was cancelled, stored as its
+      `cancellation_reason` and carried by the webhook, Slack and Telegram
+      notifications. Defaults to none.
 
   Returns {:ok, meeting} or {:error, reason}. `{:error, :already_cancelled}`
   means the meeting was cancelled already, whether `meeting` says so or a
@@ -59,7 +62,7 @@ defmodule Tymeslot.Bookings.Cancel do
   def execute(%Meeting{} = meeting, opts) do
     # Validation covers the Policy time checks plus the group-meeting guard.
     case validate_cancellation(meeting, opts) do
-      :ok -> execute_permitted(meeting, Keyword.get(opts, :announce, true))
+      :ok -> execute_permitted(meeting, Keyword.get(opts, :announce, true), opts[:reason])
       {:error, reason} -> policy_blocked(meeting, reason)
     end
   end
@@ -81,23 +84,25 @@ defmodule Tymeslot.Bookings.Cancel do
   # a request that never became a meeting. Only the notification stays here:
   # `Approval.withdraw/2` does not send one, since decline and expire each
   # need their own wording and withdrawal needs neither.
-  defp execute_permitted(meeting, announce?) do
+  defp execute_permitted(meeting, announce?, reason) do
     if MeetingState.awaiting_approval?(meeting) do
-      withdraw_held_request(meeting, announce?)
+      withdraw_held_request(meeting, announce?, reason)
     else
-      cancel_confirmed_meeting(meeting, announce?)
+      cancel_confirmed_meeting(meeting, announce?, reason)
     end
   end
 
   defp maybe_announce(meeting, true), do: send_cancellation_notifications(meeting)
   defp maybe_announce(_meeting, false), do: :ok
 
-  defp withdraw_held_request(meeting, announce?) do
+  defp withdraw_held_request(meeting, announce?, reason) do
     Logger.info("Withdrawing held booking request",
       meeting_id: meeting.id
     )
 
-    with {:ok, released} <- withdraw(meeting, []),
+    extra_changes = if is_nil(reason), do: [], else: [cancellation_reason: reason]
+
+    with {:ok, released} <- withdraw(meeting, extra_changes),
          :ok <- maybe_announce(released, announce?) do
       {:ok, released}
     else
@@ -114,12 +119,12 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  defp cancel_confirmed_meeting(meeting, announce?) do
+  defp cancel_confirmed_meeting(meeting, announce?, reason) do
     Logger.info("Cancelling meeting",
       meeting_id: meeting.id
     )
 
-    with {:ok, updated_meeting} <- transition_to_cancelled(meeting, nil),
+    with {:ok, updated_meeting} <- transition_to_cancelled(meeting, reason),
          :ok <- Meetings.cancel_calendar_event(updated_meeting),
          :ok <- delete_provider_video_room(updated_meeting),
          :ok <- maybe_announce(updated_meeting, announce?) do

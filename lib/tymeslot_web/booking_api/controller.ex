@@ -7,6 +7,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
       GET  /api/v1/pages/:page_id/meeting-types/:meeting_type_id/availability
       POST /api/v1/pages/:page_id/bookings
       GET  /api/v1/pages/:page_id/bookings/:booking_id
+      POST /api/v1/pages/:page_id/bookings/:booking_id/cancel
 
   `TymeslotWeb.BookingApi.EnabledPlug` and `TymeslotWeb.BookingApi.AuthPlug`
   run first, so every action here has an authenticated scope bound to its
@@ -17,6 +18,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
   alias Tymeslot.BookingApi
   alias Tymeslot.BookingApi.BookingRequest
   alias Tymeslot.BookingApi.Bookings
+  alias Tymeslot.BookingApi.CancelRequest
   alias Tymeslot.BookingApi.Catalog
   alias Tymeslot.BookingApi.Slots
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -32,7 +34,8 @@ defmodule TymeslotWeb.BookingApi.Controller do
     meeting_types: "meeting_types:read",
     availability: "availability:read",
     create_booking: "bookings:create",
-    show_booking: "bookings:read"
+    show_booking: "bookings:read",
+    cancel_booking: "bookings:cancel"
   }
 
   # Printable ASCII without spaces, as most clients generate keys (UUIDs).
@@ -110,6 +113,32 @@ defmodule TymeslotWeb.BookingApi.Controller do
 
     case Bookings.get(scope, id) do
       {:ok, booking} -> json(conn, ApiJSON.booking(booking, scope))
+      {:error, reason} -> error(conn, reason)
+    end
+  end
+
+  @doc """
+  Cancels a booking made through the API on this page, on its booker's
+  behalf. Idempotent: a cancelled booking answers as it is, `200` either way.
+  """
+  @spec cancel_booking(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def cancel_booking(conn, %{"booking_id" => id}) do
+    scope = scope(conn)
+
+    with :ok <- json_body(conn),
+         {:ok, request} <- parse_cancel_body(conn.body_params),
+         {:ok, outcome, booking} <- Bookings.cancel(scope, id, request) do
+      if outcome == :cancelled do
+        Logger.info("Booking API booking cancelled",
+          booking_api_booking_id: booking.id,
+          booking_api_credential_id: scope.credential.id
+        )
+      end
+
+      conn
+      |> put_resp_header("booking-already-cancelled", to_string(outcome == :already_cancelled))
+      |> json(ApiJSON.booking(booking, scope))
+    else
       {:error, reason} -> error(conn, reason)
     end
   end
@@ -278,6 +307,16 @@ defmodule TymeslotWeb.BookingApi.Controller do
     end
   end
 
+  defp parse_cancel_body(%{"_json" => _not_an_object}),
+    do: {:error, {:validation, %{"" => ["must be a JSON object"]}}}
+
+  defp parse_cancel_body(body) do
+    case CancelRequest.parse(body) do
+      {:ok, request} -> {:ok, request}
+      {:error, errors} -> {:error, {:validation, errors}}
+    end
+  end
+
   # -- Errors -----------------------------------------------------------------
 
   defp error(conn, :not_found), do: Errors.send_error(conn, 404, "not_found", "Not found.")
@@ -300,6 +339,25 @@ defmodule TymeslotWeb.BookingApi.Controller do
 
   defp error(conn, {:slot_unavailable, reason}) do
     Errors.send_error(conn, 409, "slot_unavailable", "This time cannot be booked.",
+      details: %{reason: Atom.to_string(reason)}
+    )
+  end
+
+  defp error(conn, :cancel_failed) do
+    Logger.error("Booking API cancellation failed",
+      booking_api_credential_id: conn.assigns[AuthPlug.scope_key()].credential.id
+    )
+
+    Errors.send_error(
+      conn,
+      500,
+      "cancel_failed",
+      "The booking could not be cancelled. Read it, and retry if it is not cancelled."
+    )
+  end
+
+  defp error(conn, {:not_cancellable, reason}) do
+    Errors.send_error(conn, 409, "not_cancellable", "This booking cannot be cancelled.",
       details: %{reason: Atom.to_string(reason)}
     )
   end
