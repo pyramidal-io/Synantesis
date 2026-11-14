@@ -69,6 +69,14 @@ defmodule Tymeslot.BookingApi do
   def enabled?, do: Application.get_env(:tymeslot, :booking_api, [])[:enabled] == true
 
   @doc """
+  The manage URL for the bookers of unbranded bookings made through the API
+  (`SYNANTESIS_BOOKING_API_MANAGE_URL`), or nil. A brand's bookings use the
+  brand's own (`Tymeslot.Brands.Brand`).
+  """
+  @spec default_manage_url() :: String.t() | nil
+  def default_manage_url, do: Application.get_env(:tymeslot, :booking_api, [])[:manage_url]
+
+  @doc """
   The scope a bearer `token` grants: its credential, booking page and the
   page owner's profile.
 

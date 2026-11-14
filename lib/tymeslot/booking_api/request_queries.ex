@@ -124,4 +124,20 @@ defmodule Tymeslot.BookingApi.RequestQueries do
       )
     )
   end
+
+  @doc """
+  The completed record of `operation` that made the meeting `meeting_id`,
+  or nil when the API did not make it.
+  """
+  @spec completed_by_meeting(Ecto.UUID.t(), String.t()) :: RequestSchema.t() | nil
+  def completed_by_meeting(meeting_id, operation) do
+    Repo.one(
+      from(r in RequestSchema,
+        where:
+          r.meeting_id == ^meeting_id and r.operation == ^operation and
+            r.state == ^:completed,
+        limit: 1
+      )
+    )
+  end
 end

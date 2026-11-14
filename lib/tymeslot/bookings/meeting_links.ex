@@ -29,8 +29,16 @@ defmodule Tymeslot.Bookings.MeetingLinks do
   brand the booking was made under (`Tymeslot.Brands.origin_for/1`), the
   canonical one for an unbranded booking. The organiser's links stay on the
   canonical host, where the dashboard is.
+
+  A booking made through the REST booking API is the exception for its
+  booker: their mail sends them to the agent that made it
+  (`for_booker/2`, `Tymeslot.BookingApi.BookerLinks`), since the booking
+  page may not be open to them. Everyone else (the organiser, the API's own
+  answer, webhooks and chat notifications) keeps the links `for_meeting/1`
+  builds.
   """
 
+  alias Tymeslot.BookingApi.BookerLinks
   alias Tymeslot.Brands
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -104,6 +112,37 @@ defmodule Tymeslot.Bookings.MeetingLinks do
   @spec with_current_links(map()) :: map()
   def with_current_links(meeting) when is_map(meeting),
     do: Map.merge(meeting, for_meeting(meeting))
+
+  @doc """
+  The links to show `meeting`'s booker, in the mail sent to them.
+
+  For a booking made through the REST booking API with a manage URL for it,
+  the reschedule and cancel links go to the agent that made it
+  (`Tymeslot.BookingApi.BookerLinks`); any other booking's are
+  `for_meeting/2`'s. `organizer_profile` as for `for_meeting/2`; omitted, it
+  is read.
+  """
+  @spec for_booker(map(), map() | nil | :read) :: links()
+  def for_booker(meeting, organizer_profile \\ :read) do
+    links =
+      case organizer_profile do
+        :read -> for_meeting(meeting)
+        profile -> for_meeting(meeting, profile)
+      end
+
+    case BookerLinks.for_meeting(meeting) do
+      {:ok, agent_links} -> Map.merge(links, agent_links)
+      :none -> links
+    end
+  end
+
+  @doc """
+  `meeting` with its link fields replaced by `for_booker/2`, for the
+  booker's templates that render straight from the meeting struct.
+  """
+  @spec with_booker_links(map()) :: map()
+  def with_booker_links(meeting) when is_map(meeting),
+    do: Map.merge(meeting, for_booker(meeting))
 
   @doc """
   The links for a booking with `uid` whose organiser is called `username`.

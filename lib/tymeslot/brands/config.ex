@@ -13,16 +13,22 @@ defmodule Tymeslot.Brands.Config do
             "from_name": "Acme Coaching",
             "from_email": "bookings@acme.example",
             "logo": "/etc/synantesis/acme-logo.png",
-            "accent": "#7c3aed"
+            "accent": "#7c3aed",
+            "manage_url": "https://acme.example/bookings/manage"
           }
         ]
       }
 
-  Every field but `logo` and `accent` is required, and no other is accepted,
+  Every field but `logo`, `accent` and `manage_url` is required, and no
+  other is accepted,
   so a misspelt field stops the boot instead of being ignored. `logo` is the
   absolute path of a PNG file that exists and is readable now, at most
   512 KiB; `accent` is a `#rrggbb` colour. Both default to nil, and the
-  instance's email logo and accent apply then. Keys, hostnames and pages are
+  instance's email logo and accent apply then. `manage_url` is the agent
+  that books for the brand through the REST booking API, where the booker
+  of a booking it made is sent to cancel or move it; it is checked by
+  `Tymeslot.BookingApi.ManageUrl.parse/2` and defaults to nil, which leaves
+  those bookers the booking page's links. Keys, hostnames and pages are
   each unique across brands: a page reached through two brands could not
   say whose booking it took. No hostname may be the canonical host
   (`PHX_HOST`), which keeps the dashboard, sign-in and OAuth callbacks.
@@ -32,11 +38,12 @@ defmodule Tymeslot.Brands.Config do
   goes out under whatever brand has that key.
   """
 
+  alias Tymeslot.BookingApi.ManageUrl
   alias Tymeslot.Brands.Brand
   alias Tymeslot.Utils.Colour
 
   @required ~w(key name host booking_page_id from_name from_email)
-  @optional ~w(logo accent)
+  @optional ~w(logo accent manage_url)
   @png_signature <<137, 80, 78, 71, 13, 10, 26, 10>>
   @max_logo_bytes 512 * 1024
   @key_format ~r/\A[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\z/
@@ -119,7 +126,7 @@ defmodule Tymeslot.Brands.Config do
          {:ok, page_id} <- page_id(entry["booking_page_id"]),
          {:ok, from_name} <- text(entry["from_name"], "from_name"),
          {:ok, from_email} <- email(entry["from_email"]),
-         {:ok, look} <- look(entry) do
+         {:ok, optional} <- optional(entry) do
       {:ok,
        %Brand{
          key: key,
@@ -128,19 +135,21 @@ defmodule Tymeslot.Brands.Config do
          booking_page_id: page_id,
          from_name: from_name,
          from_email: from_email,
-         logo: look.logo,
-         accent: look.accent
+         logo: optional.logo,
+         accent: optional.accent,
+         manage_url: optional.manage_url
        }}
     end
   end
 
   defp build(_entry), do: {:error, "expected an object"}
 
-  # The optional email look of a brand.
-  defp look(entry) do
+  # A brand's optional fields: its email look and its agent's manage URL.
+  defp optional(entry) do
     with {:ok, logo} <- logo(entry["logo"]),
-         {:ok, accent} <- accent(entry["accent"]) do
-      {:ok, %{logo: logo, accent: accent}}
+         {:ok, accent} <- accent(entry["accent"]),
+         {:ok, manage_url} <- ManageUrl.parse(entry["manage_url"], "manage_url") do
+      {:ok, %{logo: logo, accent: accent, manage_url: manage_url}}
     end
   end
 

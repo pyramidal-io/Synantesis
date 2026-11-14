@@ -27,7 +27,10 @@ The key decides the booking's identity from then on:
 
 - **Links.** The booker's links (cancel, reschedule, calendar, seat, guest RSVP,
   payment return, "book again") use the brand's origin. The host's own links
-  (dashboard, request review) stay on the canonical host.
+  (dashboard, request review) stay on the canonical host. A booking that an
+  agent made through the booking API is the exception when the brand has a
+  `manage_url`: its booker's cancel and reschedule links go to that agent
+  (see `manage_url` below).
 - **Mail.** Confirmation, reminder, cancellation, reschedule, end-change,
   booking-request and refund mail goes out from the brand's sender. This
   covers mail to the booker, the guests and the host. The mail names the
@@ -78,7 +81,8 @@ Write the brands to a JSON file and point `SYNANTESIS_BRANDS_FILE` at it.
       "from_name": "Acme Coaching",
       "from_email": "bookings@acme.example",
       "logo": "/etc/synantesis/acme-logo.png",
-      "accent": "#7c3aed"
+      "accent": "#7c3aed",
+      "manage_url": "https://acme.example/bookings/manage"
     }
   ]
 }
@@ -89,8 +93,9 @@ Write the brands to a JSON file and point `SYNANTESIS_BRANDS_FILE` at it.
   shows each brand's page as `username/slug`.
 - Keys, hosts and pages are each unique across brands. No host may be the
   canonical host.
-- `logo` and `accent` are optional. Every other field is required. An unknown
-  field, a bad value or an unreadable file stops the boot with the reason.
+- `logo`, `accent` and `manage_url` are optional. Every other field is
+  required. An unknown field, a bad value or an unreadable file stops the
+  boot with the reason.
 - `logo` is the absolute path of a PNG file, at most 512 KiB, readable by the
   app at boot. Keep the file on a volume that survives a rebuild. If the file
   disappears later, the brand's mail falls back to the instance's logo and a
@@ -100,6 +105,19 @@ Write the brands to a JSON file and point `SYNANTESIS_BRANDS_FILE` at it.
   instance accent does (admin settings, email branding): the accent itself is
   kept as given, and the darker band, link and text colours are derived from
   it and darkened until they stay readable.
+- `manage_url` is the agent that books the brand's page through the booking
+  API ([BOOKING_API.md](BOOKING_API.md), "The booker's links"). The booker of
+  a booking that agent made is sent there to cancel or reschedule, in every
+  mail they get about it. It must be an absolute `https` URL, at most 1024
+  bytes, with no user info and no fragment. It may have a query, but not the
+  names `capability` or `intent`, which the link adds. When one agent serves
+  several brands (or brands and the unbranded pages), give each brand's
+  `manage_url` a query naming the brand, such as `?brand=acme`: a capability
+  resolves only with the credential that made the booking, so the agent must
+  know which brand's credential to use. Without `manage_url`, those
+  bookers keep the brand host's links. The instance's
+  `SYNANTESIS_BOOKING_API_MANAGE_URL` is for unbranded bookings only and is
+  never used for a brand's.
 
 Keep the file with the deployment's other configuration under version
 control. A configured brand routes nothing and sends nothing until it is

@@ -30,7 +30,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequest do
           Swoosh.Email.t()
   def render(%Meeting{} = meeting) do
     meeting
-    |> MeetingLinks.with_current_links()
+    |> MeetingLinks.with_booker_links()
     |> render_current()
   end
 

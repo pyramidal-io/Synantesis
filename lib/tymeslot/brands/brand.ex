@@ -18,10 +18,16 @@ defmodule Tymeslot.Brands.Brand do
   `logo` (an absolute path to a PNG) and `accent` (a `#rrggbb` colour) are
   optional. The mail of a branded booking uses them in place of the
   instance's email logo and accent; a brand without one gets the instance's.
+
+  `manage_url` (an `https` URL) is optional too: the agent that books for
+  the brand through the REST booking API. The booker of a booking that
+  agent made is sent there to cancel or move it
+  (`Tymeslot.BookingApi.BookerLinks`). Without one, those bookers keep the
+  booking page's links.
   """
 
   @enforce_keys [:key, :name, :host, :booking_page_id, :from_name, :from_email]
-  defstruct @enforce_keys ++ [logo: nil, accent: nil]
+  defstruct @enforce_keys ++ [logo: nil, accent: nil, manage_url: nil]
 
   @type t :: %__MODULE__{
           key: String.t(),
@@ -31,7 +37,8 @@ defmodule Tymeslot.Brands.Brand do
           from_name: String.t(),
           from_email: String.t(),
           logo: String.t() | nil,
-          accent: String.t() | nil
+          accent: String.t() | nil,
+          manage_url: String.t() | nil
         }
 
   @doc "The brand's origin, which every attendee-facing link of its bookings uses."
