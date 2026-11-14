@@ -56,7 +56,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
       # The stored title is in the organiser's language; the booker reads it in
       # theirs. The links are built now, not read from the booking-time copy.
       meeting =
-        %{MeetingLinks.with_current_links(meeting) | title: BookingTitle.localise(meeting)}
+        %{MeetingLinks.with_booker_links(meeting) | title: BookingTitle.localise(meeting)}
 
       kind = if rescheduled?(meeting), do: :reschedule, else: :booking
       attendee_time = TimezoneHelper.convert_to_attendee_timezone(meeting)

@@ -57,7 +57,8 @@ defmodule TymeslotWeb.ParameterFilteringTest do
        }
      }},
     {"the password reset form", %{"token" => @secret, "password" => @secret}},
-    {"an OAuth token exchange", %{"access_token" => @secret, "refresh_token" => @secret}}
+    {"an OAuth token exchange", %{"access_token" => @secret, "refresh_token" => @secret}},
+    {"a booking API agent resolving a booker's link", %{"capability" => @secret}}
   ]
 
   setup do

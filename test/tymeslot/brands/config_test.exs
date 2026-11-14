@@ -168,4 +168,38 @@ defmodule Tymeslot.Brands.ConfigTest do
                Config.parse(json([brand(%{"accent" => 5})]), @canonical)
     end
   end
+
+  describe "manage_url" do
+    test "is optional, and nil when absent" do
+      assert {:ok, [%Brand{manage_url: nil}]} = Config.parse(json([brand()]), @canonical)
+    end
+
+    test "is read when it is an https URL, its own query kept" do
+      url = "https://agent.acme.example/bookings/manage?lang=en"
+
+      assert {:ok, [%Brand{manage_url: ^url}]} =
+               Config.parse(json([brand(%{"manage_url" => "  " <> url <> " "})]), @canonical)
+    end
+
+    test "refuses what is no https URL a booker's link can be built on" do
+      for {value, message} <- [
+            {"http://agent.acme.example/manage", "must be an absolute https URL"},
+            {"/manage", "must be an absolute https URL"},
+            {"https://agent.acme.example/manage#top", "without user info or fragment"},
+            {"https://user:pw@agent.acme.example/manage", "without user info or fragment"},
+            {"https://agent.acme.example/manage?capability=x", "must not use the query names"},
+            {"https://agent.acme.example/m?a=1&intent=cancel", "must not use the query names"},
+            {"https://agent.acme.example/ma nage", "contains spaces"},
+            {"https://agent.acme.example/" <> String.duplicate("a", 1100), "is too long"},
+            {"", "must not be blank"},
+            {42, "must be a string"}
+          ] do
+        assert {:error, "brand 1: manage_url " <> reason} =
+                 Config.parse(json([brand(%{"manage_url" => value})]), @canonical),
+               "expected #{inspect(value)} to be refused"
+
+        assert reason =~ message
+      end
+    end
+  end
 end

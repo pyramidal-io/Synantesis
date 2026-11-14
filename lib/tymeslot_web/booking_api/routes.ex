@@ -25,6 +25,7 @@ defmodule TymeslotWeb.BookingApi.Routes do
             :availability
 
         post "/pages/:page_id/bookings", Controller, :create_booking
+        post "/pages/:page_id/bookings/resolve", Controller, :resolve_booking
         get "/pages/:page_id/bookings/:booking_id", Controller, :show_booking
         post "/pages/:page_id/bookings/:booking_id/cancel", Controller, :cancel_booking
 

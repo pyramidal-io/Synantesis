@@ -508,7 +508,10 @@ config :phoenix, :filter_parameters, [
   "attendee",
   "answers",
   "guests",
-  "phone"
+  "phone",
+  # A booker's capability for a booking made through the booking API
+  # (`POST /api/v1/pages/:page_id/bookings/resolve`).
+  "capability"
 ]
 
 # Precompressed siblings written by `mix phx.digest`, replacing the stock

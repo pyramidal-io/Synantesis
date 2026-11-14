@@ -6,6 +6,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
       GET  /api/v1/pages/:page_id/meeting-types
       GET  /api/v1/pages/:page_id/meeting-types/:meeting_type_id/availability
       POST /api/v1/pages/:page_id/bookings
+      POST /api/v1/pages/:page_id/bookings/resolve
       GET  /api/v1/pages/:page_id/bookings/:booking_id
       POST /api/v1/pages/:page_id/bookings/:booking_id/cancel
       POST /api/v1/pages/:page_id/bookings/:booking_id/reschedule
@@ -17,6 +18,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
   use TymeslotWeb, :controller
 
   alias Tymeslot.BookingApi
+  alias Tymeslot.BookingApi.BookerCapability
   alias Tymeslot.BookingApi.BookingRequest
   alias Tymeslot.BookingApi.Bookings
   alias Tymeslot.BookingApi.CancelRequest
@@ -37,6 +39,7 @@ defmodule TymeslotWeb.BookingApi.Controller do
     availability: "availability:read",
     create_booking: "bookings:create",
     show_booking: "bookings:read",
+    resolve_booking: "bookings:read",
     cancel_booking: "bookings:cancel",
     reschedule_booking: "bookings:reschedule"
   }
@@ -125,6 +128,29 @@ defmodule TymeslotWeb.BookingApi.Controller do
 
     case Bookings.get(scope, id) do
       {:ok, booking} -> json(conn, ApiJSON.booking(booking, scope))
+      {:error, reason} -> error(conn, reason)
+    end
+  end
+
+  @doc """
+  The booking a booker's link names, for the credential that made it
+  (`Tymeslot.BookingApi.Bookings.resolve/2`). The capability is never
+  logged.
+  """
+  @spec resolve_booking(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def resolve_booking(conn, _params) do
+    scope = scope(conn)
+
+    with :ok <- json_body(conn),
+         {:ok, capability} <- parse_capability(conn.body_params),
+         {:ok, booking} <- Bookings.resolve(scope, capability) do
+      Logger.info("Booking API booker link resolved",
+        booking_api_booking_id: booking.id,
+        booking_api_credential_id: scope.credential.id
+      )
+
+      json(conn, ApiJSON.booking(booking, scope))
+    else
       {:error, reason} -> error(conn, reason)
     end
   end
@@ -388,9 +414,36 @@ defmodule TymeslotWeb.BookingApi.Controller do
     end
   end
 
+  defp parse_capability(%{"_json" => _not_an_object}),
+    do: {:error, {:validation, %{"" => ["must be a JSON object"]}}}
+
+  defp parse_capability(%{"capability" => capability}) when is_binary(capability) do
+    cond do
+      capability == "" ->
+        capability_error("is required")
+
+      byte_size(capability) > BookerCapability.max_length() ->
+        capability_error("is too long")
+
+      true ->
+        {:ok, capability}
+    end
+  end
+
+  defp parse_capability(%{"capability" => nil}), do: capability_error("is required")
+  defp parse_capability(%{"capability" => _other}), do: capability_error("must be a string")
+  defp parse_capability(_body), do: capability_error("is required")
+
+  defp capability_error(message),
+    do: {:error, {:validation, %{"capability" => [message]}}}
+
   # -- Errors -----------------------------------------------------------------
 
   defp error(conn, :not_found), do: Errors.send_error(conn, 404, "not_found", "Not found.")
+
+  defp error(conn, :link_expired) do
+    Errors.send_error(conn, 410, "link_expired", "This link ended with the meeting.")
+  end
 
   defp error(conn, {:validation, details}) do
     Errors.send_error(conn, 422, "validation_failed", "The request is not valid.",

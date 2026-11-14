@@ -287,7 +287,22 @@ if config_env() == :prod do
         raise "SYNANTESIS_BOOKING_API must be \"true\" or \"false\", got: #{inspect(other)}"
     end
 
-  config :tymeslot, :booking_api, enabled: booking_api_enabled
+  # Where the booker of an unbranded booking made through the API is sent to
+  # cancel or move it: the agent that made it (docs/BOOKING_API.md, "The
+  # booker's links"). A brand names its own in the brands file. Unset, those
+  # bookers keep the booking page's links. An invalid URL stops the boot.
+  booking_api_manage_url =
+    case System.get_env("SYNANTESIS_BOOKING_API_MANAGE_URL") do
+      value when value in [nil, ""] ->
+        nil
+
+      value ->
+        Tymeslot.BookingApi.ManageUrl.parse!(value, "SYNANTESIS_BOOKING_API_MANAGE_URL")
+    end
+
+  config :tymeslot, :booking_api,
+    enabled: booking_api_enabled,
+    manage_url: booking_api_manage_url
 
   # With brands, a LiveView socket may also come from a verified brand's
   # HTTPS origin (`TymeslotWeb.BrandOrigins`).

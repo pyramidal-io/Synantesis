@@ -8,7 +8,9 @@ without a browser. It can:
 - create a booking;
 - read the status of a booking it made;
 - cancel a booking it made, on the booker's behalf;
-- move a booking it made to a new time.
+- move a booking it made to a new time;
+- find the booking a booker's mail link names, so it can cancel or move it
+  for them.
 
 A booking made through the API is an ordinary booking. It goes through the
 same checks as the booking page: the schedule, the booking window, booking
@@ -36,6 +38,12 @@ Unsupported types are listed with `"bookable": false` and refused with
 
 Set `SYNANTESIS_BOOKING_API=true` and restart. Any other value than `true`,
 `false` or empty stops the boot with the reason.
+
+Optionally set `SYNANTESIS_BOOKING_API_MANAGE_URL` to the agent that books
+the instance's unbranded pages, so that its bookers are sent back to it to
+cancel or reschedule ("The booker's links" below). A brand names its own in
+the brands file (`manage_url`, [BRANDED_DOMAINS.md](BRANDED_DOMAINS.md)). An
+invalid URL stops the boot with the reason.
 
 ## Credentials
 
@@ -140,11 +148,12 @@ present only where the table says so.
 | 400 | `bad_request` | The body is not valid JSON | |
 | 401 | `unauthorized` | The token is missing, unknown, revoked or expired, or the owner is being deleted. One answer for all of them. | |
 | 403 | `forbidden_operation` | The credential does not allow the operation | |
-| 404 | `not_found` | The API is off; another page; a meeting type the page does not offer; a booking this page's credentials did not make; for a move or a cancel, a booking this credential did not make | |
+| 404 | `not_found` | The API is off; another page; a meeting type the page does not offer; a booking this page's credentials did not make; for a move, a cancel or a resolve, a booking this credential did not make; a capability this instance did not sign | |
 | 409 | `not_cancellable` | The booking cannot be cancelled now | `reason`: `started`, `past`, `completed` or `expired` |
 | 409 | `slot_unavailable` | The time cannot be booked | `reason`: `taken`, `booking_limit_reached`, `too_soon`, `too_far_ahead`, `in_past` or `not_offered` |
 | 409 | `not_reschedulable` | The booking cannot be moved now | `reason`: `cancelled`, `completed`, `expired`, `started`, `past`, `managed_by_host` or `group` |
 | 409 | `idempotency_key_in_use` | Another request with this key is still running. Has `Retry-After`. | |
+| 410 | `link_expired` | A booker's link for a booking this credential made, after the meeting's end | |
 | 415 | `unsupported_media_type` | The `POST` body is not `application/json` | |
 | 422 | `validation_failed` | A field is missing or wrong, or the body is not a JSON object | Messages by field path |
 | 422 | `unsupported_meeting_type` | The type is paid or a group type | `reason`: `paid`, `group` or `changed` |
@@ -367,8 +376,9 @@ The booking as it is now.
 ```
 
 - `id` is the booking's id in the API. It is not part of any link.
-- `links` are the booker's own links, the same ones their confirmation email
-  carries. Anyone who has them can cancel or move the booking. Treat them as
+- `links` are the booker's own links on the booking page. Their mail carries
+  these too, unless it sends them to the agent instead ("The booker's
+  links"). Anyone who has them can cancel or move the booking. Treat them as
   secrets: give them only to the booker.
 - `links` and `location.display` are returned only to the credential that
   made the booking. `location.display` can hold the booker's phone number.
@@ -398,6 +408,33 @@ A type that needs the host's approval answers `201` with
 `"status": "awaiting_approval"`. Its slot is held. When the host approves,
 the status becomes `confirmed`; when they decline, `cancelled`; when nobody
 answers in time, `expired`. Poll this route to follow it.
+
+### `POST /api/v1/pages/:page_id/bookings/resolve`
+
+The booking a booker's mail link names, for the credential that made it
+(see "The booker's links"). Needs `bookings:read`. It changes nothing, so it
+takes no `Idempotency-Key`.
+
+```http
+POST /api/v1/pages/12/bookings/resolve
+Authorization: Bearer syn_…
+Content-Type: application/json
+
+{"capability": "SFMyNTY.g2gD…"}
+```
+
+`200` answers with the booking, as `GET` above shows it to the credential
+that made it. Use its `id` to cancel or move it. A cancelled booking
+resolves too, with `"status": "cancelled"`.
+
+| Status | `code` | When |
+|---|---|---|
+| 404 | `not_found` | The capability is not one this instance signed, was changed, or names a booking another credential made (another credential of the page included), or the booking is gone. One answer for all of them. |
+| 410 | `link_expired` | The capability is for a booking this credential made, but the meeting has ended. |
+| 422 | `validation_failed` | `details.capability`: `is required`, `must be a string` or `is too long` (over 1024 characters). |
+
+The other errors are the common ones: `401`, `403` `forbidden_operation`,
+`415` and `429`.
 
 ### `POST /api/v1/pages/:page_id/bookings/:booking_id/reschedule`
 
@@ -508,6 +545,45 @@ decline) changes nothing, sends nothing and answers `200` with the booking
 and `Booking-Already-Cancelled: true`. The first `reason` stays. So after a
 timeout or a `5xx`, retry.
 
+## The booker's links
+
+An agent books on its booker's behalf. Its booker may have no way into the
+booking page at all, for example when the instance is behind an access
+gateway that only lets agents through. So the booker's mail about a booking
+made through the API sends them back to the agent to cancel or reschedule:
+
+```text
+<manage_url>?capability=<capability>&intent=reschedule
+<manage_url>?capability=<capability>&intent=cancel
+```
+
+- **Which mail.** Every mail the booker gets about the booking that offers a
+  change: the confirmation, the reminders, the "rescheduled" mail, the
+  "request received" mail of a type that needs approval ("Withdraw your
+  request") and the host's "choose a new time" mail. The `.ics` file is
+  attached as before.
+- **Which manage URL.** The brand's `manage_url` for a booking made on a
+  brand's page ([BRANDED_DOMAINS.md](BRANDED_DOMAINS.md)), otherwise
+  `SYNANTESIS_BOOKING_API_MANAGE_URL`. The URL's own query is kept.
+- **When not.** The booker keeps the booking page's links when there is no
+  manage URL for the booking, when the API is off, and for every booking made
+  on the booking page. The host's mail, the webhooks, the chat notifications
+  and the `links` in this API's answers keep the booking page's links too.
+- **The capability.** It is opaque: URL-safe characters (`A-Z a-z 0-9 - _
+  .`), at most 1024. It is signed by the instance, names one booking and the
+  credential that made it, and is not the meeting's uid. It ends when the
+  meeting ends; a move sends fresh links in its "rescheduled" mail. Changing
+  the instance's `SECRET_KEY_BASE` ends every one in the wild.
+- **What the agent does.** It resolves the capability with its own
+  credential (`POST …/bookings/resolve`), then cancels or moves the booking
+  with the operations above. No other credential can resolve it, so the
+  capability alone lets nobody act. `intent` only says which change the
+  booker clicked. Mail scanners and link previews open every link, so do
+  not act when the page loads: confirm with the booker first.
+- **Keep it out of logs.** Treat the capability like the booker's own link.
+  Do not log it, and keep the manage page from sending it on in a `Referer`
+  (`Referrer-Policy: no-referrer`).
+
 ## Idempotency
 
 This section is about creating and moving bookings; cancelling is
@@ -581,7 +657,8 @@ A page that a brand serves from its verified host
 brand's host would book it:
 
 - the booking stores the brand's key;
-- the booker's links are on the brand's host;
+- the booker's links are on the brand's host, or go to the brand's agent
+  when the brand has a `manage_url` ("The booker's links");
 - the booking's emails go out from the brand's sender.
 
 The credential route names the brand. A page whose brand host is not
@@ -592,8 +669,8 @@ it.
 
 - Tokens are never stored or logged. Requests are logged by path; the path
   holds no token and no meeting uid.
-- The request parameters `attendee`, `answers`, `guests` and `phone` are
-  filtered from Phoenix's parameter log.
+- The request parameters `attendee`, `answers`, `guests`, `phone` and
+  `capability` are filtered from Phoenix's parameter log.
 - The API's own log lines name the credential id and the booking id, never
   the attendee. A request refused by a rate limit is not logged.
 
@@ -601,7 +678,9 @@ it.
 
 Set `SYNANTESIS_BOOKING_API=false` (or unset it) and restart. Every
 `/api/v1` route then answers `404`. Bookings already made through the API
-are ordinary bookings: their emails, reminders and links go on working.
+are ordinary bookings: their emails, reminders and links go on working. Their
+bookers' mail goes back to the booking page's links, since no agent could
+resolve a capability while the API is off.
 
 The schema change is additive: the tables `booking_api_credentials` and
 `booking_api_requests`. A release from before the API never reads them, so

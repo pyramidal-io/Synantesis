@@ -140,7 +140,9 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   name nil where the guest gave none) set, no attendee to
   reply to, and its links pointing at the dashboard, since the public
   booking links are refused for such a meeting. Any other meeting's
-  `details` come back unchanged.
+  `details` come back with the organiser's own reschedule and cancel links,
+  which are the booking page's even where the booker's go to the agent that
+  made the booking (`MeetingLinks.for_booker/2`).
   """
   @spec organizer_copy(map(), MeetingSchema.t()) :: map()
   def organizer_copy(details, %MeetingSchema{} = meeting) do
@@ -160,7 +162,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
         attendee_message: nil
       })
     else
-      details
+      Map.merge(details, Map.get(details, :organizer_links, %{}))
     end
   end
 
@@ -168,6 +170,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     %{
       cancel_url: nil,
       reschedule_url: nil,
+      organizer_links: %{},
       view_url: nil,
       dashboard_url: UrlBuilder.build_url("/dashboard/meetings")
     }
@@ -333,13 +336,18 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
 
   defp url_details(meeting, organizer_profile) do
     links = MeetingLinks.for_meeting(meeting, organizer_profile)
+    booker_links = MeetingLinks.for_booker(meeting, organizer_profile)
 
     %{
       # nil when the meeting has no such link: the templates leave an action
       # without a URL out rather than linking it to nowhere.
       view_url: links.view_url,
-      reschedule_url: links.reschedule_url,
-      cancel_url: links.cancel_url,
+      # The booker's: to the agent that made the booking, for one made
+      # through the REST booking API (`MeetingLinks.for_booker/2`).
+      reschedule_url: booker_links.reschedule_url,
+      cancel_url: booker_links.cancel_url,
+      # The organiser's, which `organizer_copy/2` puts back in their copy.
+      organizer_links: Map.take(links, [:reschedule_url, :cancel_url]),
       # The host's public booking page, resolved at send time rather than read
       # from the meeting row: the booking page the meeting came through while
       # that page exists, else the host's current username; on the host of

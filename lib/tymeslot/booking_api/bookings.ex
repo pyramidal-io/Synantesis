@@ -35,8 +35,13 @@ defmodule Tymeslot.BookingApi.Bookings do
   The credential that made a booking acts as its booker: only it may move or
   cancel the booking, as only it gets the booker's links. The page's other
   credentials may read it.
+
+  The booker's mail sends them back to that credential's agent with a
+  capability for the booking (`Tymeslot.BookingApi.BookerLinks`), which the
+  agent resolves to the booking (`resolve/2`) before it cancels or moves it.
   """
 
+  alias Tymeslot.BookingApi.BookerCapability
   alias Tymeslot.BookingApi.BookingRequest
   alias Tymeslot.BookingApi.CancelRequest
   alias Tymeslot.BookingApi.Catalog
@@ -51,6 +56,7 @@ defmodule Tymeslot.BookingApi.Bookings do
   alias Tymeslot.Bookings.LocationValidation
   alias Tymeslot.Bookings.Policy
   alias Tymeslot.Bookings.Reschedule
+  alias Tymeslot.Clock
   alias Tymeslot.CustomFields
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.Guests
@@ -174,6 +180,30 @@ defmodule Tymeslot.BookingApi.Bookings do
     case get(scope, id) do
       {:ok, %{own?: true} = booking} -> {:ok, booking}
       _missing_or_another_credentials -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  The booking a booker's `capability` names
+  (`Tymeslot.BookingApi.BookerCapability`), for the credential that made it.
+
+  `:not_found` for a capability this instance did not sign, one for a
+  booking another credential made (the page's other credentials included),
+  or one whose booking is gone: one answer for all, so the capability tells
+  any other credential nothing. `:link_expired` once the meeting has ended,
+  which only the credential that made it is told. A cancelled booking
+  resolves as it is.
+  """
+  @spec resolve(Scope.t(), term()) :: {:ok, booking()} | {:error, :not_found | :link_expired}
+  def resolve(%Scope{} = scope, capability) do
+    with {:ok, claims} <- BookerCapability.verify(capability),
+         true <- claims.credential_id == scope.credential.id,
+         {:ok, booking} <- own(scope, claims.booking_id) do
+      if BookerCapability.expired?(claims, booking.meeting.end_time, Clock.utc_now()),
+        do: {:error, :link_expired},
+        else: {:ok, booking}
+    else
+      _invalid_or_another_credentials -> {:error, :not_found}
     end
   end
 

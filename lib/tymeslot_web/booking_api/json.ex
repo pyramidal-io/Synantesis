@@ -10,8 +10,9 @@ defmodule TymeslotWeb.BookingApi.JSON do
   uid, which is the booker's bearer capability.
 
   Two fields go only to the credential that made the booking: `links`, the
-  booker's own cancel, reschedule and calendar links (the same links the
-  confirmation email carries, on the brand's host for a branded booking),
+  booker's own cancel, reschedule and calendar links on the booking page (on
+  the brand's host for a branded booking; the booker's mail may send them to
+  the agent instead, `Tymeslot.BookingApi.BookerLinks`),
   which carry that uid and so let their holder act as the booker; and
   `location.display`, which can hold the booker's phone number. Any other
   credential of the page reads them as null.

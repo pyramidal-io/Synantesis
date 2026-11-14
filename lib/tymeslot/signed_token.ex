@@ -19,8 +19,14 @@ defmodule Tymeslot.SignedToken do
           | :booking_preview
           | :cursor_page
           | :slack_oauth_state
+          | :booker_capability
 
   @purposes %{
+    # A booker's link to the agent that made their booking
+    # (`Tymeslot.BookingApi.BookerCapability`). It ends with the meeting,
+    # which the payload and the meeting row decide, so the signature itself
+    # has no lifetime of its own.
+    booker_capability: [salt: "booking api booker capability:v1", max_age: :infinity],
     embed_session: [salt: "embed_session", max_age: 6 * 3600],
     # Two weeks is the longest window a meeting type may configure; the extra
     # fortnight covers a host coming back from leave to a request that has
