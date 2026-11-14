@@ -179,9 +179,8 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
     end
   end
 
-  # Where the header logo leads: the brand's host for a branded booking's
-  # mail, whose copy names the brand, else the instance. The footer's
-  # wordmark is the software's credit and always links to the instance.
+  # Where the header logo and the footer wordmark lead: the brand's host for
+  # a branded booking's mail, whose copy names the brand, else the instance.
   defp brand_home_url do
     case Sender.current_brand() do
       %Brand{} = brand -> Brand.origin(brand)
@@ -310,7 +309,16 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
     """
   end
 
+  # The footer credit: the brand's name, linked to its host, in a branded
+  # booking's mail; else the software's wordmark, linked to the instance. A
+  # branded mail never sends its reader to the instance's host.
   defp footer_strip do
+    {wordmark, href} =
+      case Sender.current_brand() do
+        %Brand{name: name} = brand -> {Sanitise.sanitize_for_email(name), Brand.origin(brand)}
+        nil -> {"Synantesis", Urls.get_app_url()}
+      end
+
     """
     <mj-section
       background-color="#{Styles.canvas_soft()}"
@@ -328,7 +336,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
           css-class="email-ink-muted"
         >
           #{dgettext("emails", "Sent with care by")}
-          <a href="#{Urls.get_app_url()}" class="wordmark email-ink-link" style="color: #{Styles.ink()}; text-decoration: none; font-weight: 800;">Synantesis</a>
+          <a href="#{href}" class="wordmark email-ink-link" style="color: #{Styles.ink()}; text-decoration: none; font-weight: 800;">#{wordmark}</a>
           · #{dgettext("emails", "scheduling that respects your time")}
         </mj-text>
       </mj-column>
