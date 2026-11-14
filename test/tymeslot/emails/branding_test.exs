@@ -13,6 +13,7 @@ defmodule Tymeslot.Emails.BrandingTest do
   alias Tymeslot.Emails.Shared.MjmlEmail
   alias Tymeslot.Emails.Shared.Styles.{BrandPalette, CSS, Tokens}
   alias Tymeslot.Emails.Shared.TemplateHelper
+  alias Tymeslot.Emails.Shared.Urls
   alias Tymeslot.Utils.Colour
 
   setup :restore_app_settings_env
@@ -333,7 +334,7 @@ defmodule Tymeslot.Emails.BrandingTest do
       end)
     end
 
-    test "rendered mail carries the brand's accent and name, with the footer attribution fixed",
+    test "rendered mail carries the brand's accent and name, and a footer credit to the brand",
          %{acme: acme, zed: zed} do
       render = fn brand ->
         rendered_under(brand, fn ->
@@ -357,9 +358,19 @@ defmodule Tymeslot.Emails.BrandingTest do
       assert none_mjml =~ BrandPalette.derive("#0f172a").deep
       refute none_mjml =~ BrandPalette.derive("#7c3aed").deep
 
-      for mjml <- [acme_mjml, zed_mjml, none_mjml] do
-        assert mjml =~ ~r/Sent with care by\s*<a [^>]*>Synantesis<\/a>/
-      end
+      # A branded mail's footer names the brand and links to its host, never
+      # to the instance; unbranded mail keeps the software's credit.
+      assert acme_mjml =~
+               ~r/Sent with care by\s*<a href="https:\/\/acme\.brand\.test"[^>]*>Brand ACME<\/a>/
+
+      assert zed_mjml =~
+               ~r/Sent with care by\s*<a href="https:\/\/zed\.brand\.test"[^>]*>Brand ZED<\/a>/
+
+      refute acme_mjml =~ ~s(href="#{Urls.get_app_url()}")
+      refute acme_mjml =~ ">Synantesis</a>"
+
+      assert none_mjml =~
+               ~r/Sent with care by\s*<a href="#{Regex.escape(Urls.get_app_url())}"[^>]*>Synantesis<\/a>/
     end
 
     test "attached mail carries the brand's logo bytes", %{acme: acme} do
