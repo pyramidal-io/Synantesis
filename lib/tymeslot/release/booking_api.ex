@@ -15,6 +15,7 @@ defmodule Tymeslot.Release.BookingApi do
   """
 
   alias Tymeslot.BookingApi
+  alias Tymeslot.BookingApi.BookerLinks
   alias Tymeslot.BookingApi.CredentialSchema
   alias Tymeslot.Clock
   alias Tymeslot.Release
@@ -41,6 +42,17 @@ defmodule Tymeslot.Release.BookingApi do
 
         unless BookingApi.enabled?() do
           IO.puts("Note: the API is turned off (SYNANTESIS_BOOKING_API is not \"true\").")
+        end
+
+        case BookerLinks.missing_manage_url(credential.booking_page_id) do
+          nil ->
+            :ok
+
+          fix ->
+            IO.puts(
+              "Note: no manage URL for this page. The bookers of bookings this " <>
+                "credential makes get no change links in their mail. " <> fix
+            )
         end
 
         IO.puts("PASSED: issued credential #{credential.id}")

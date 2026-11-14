@@ -565,10 +565,16 @@ made through the API sends them back to the agent to cancel or reschedule:
 - **Which manage URL.** The brand's `manage_url` for a booking made on a
   brand's page ([BRANDED_DOMAINS.md](BRANDED_DOMAINS.md)), otherwise
   `SYNANTESIS_BOOKING_API_MANAGE_URL`. The URL's own query is kept.
-- **When not.** The booker keeps the booking page's links when there is no
-  manage URL for the booking, when the API is off, and for every booking made
-  on the booking page. The host's mail, the webhooks, the chat notifications
-  and the `links` in this API's answers keep the booking page's links too.
+- **No manage URL.** A booking made through the API never sends its booker
+  to the booking page. With no manage URL for it, its booker's mail has no
+  change links at all, and each such mail logs an error that says what to
+  set: the brand's `manage_url`, or `SYNANTESIS_BOOKING_API_MANAGE_URL`.
+  Issuing a credential for such a page prints the same note. The booker can
+  still reply to the host.
+- **Not changed.** Every booking made on the booking page keeps the booking
+  page's links. The host's mail, the webhooks, the chat notifications and the
+  `links` in this API's answers keep the booking page's links too. Turning
+  the API off does not change the booker's links.
 - **The capability.** It is opaque: URL-safe characters (`A-Z a-z 0-9 - _
   .`), at most 1024. It is signed by the instance, names one booking and the
   credential that made it, and is not the meeting's uid. It ends when the
@@ -678,9 +684,9 @@ it.
 
 Set `SYNANTESIS_BOOKING_API=false` (or unset it) and restart. Every
 `/api/v1` route then answers `404`. Bookings already made through the API
-are ordinary bookings: their emails, reminders and links go on working. Their
-bookers' mail goes back to the booking page's links, since no agent could
-resolve a capability while the API is off.
+are ordinary bookings: their emails and reminders go on working. Their
+bookers' mail still links to the agent, which cannot resolve a capability
+until the API is on again.
 
 The schema change is additive: the tables `booking_api_credentials` and
 `booking_api_requests`. A release from before the API never reads them, so

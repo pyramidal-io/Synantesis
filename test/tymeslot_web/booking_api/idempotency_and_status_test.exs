@@ -206,7 +206,7 @@ defmodule TymeslotWeb.BookingApi.IdempotencyAndStatusTest do
 
   describe "a page a brand serves" do
     setup ctx do
-      brand = brand("acme", ctx.page.id)
+      brand = brand("acme", ctx.page.id, manage_url: "https://agent.acme.example/manage")
       configure_brands([brand])
       verify(brand)
       %{brand: brand, conn: %{ctx.conn | host: canonical_host()}}
@@ -239,7 +239,7 @@ defmodule TymeslotWeb.BookingApi.IdempotencyAndStatusTest do
              }
     end
 
-    test "its confirmation goes out from the brand's sender with the brand's links", ctx do
+    test "its confirmation goes out from the brand's sender with the brand's agent links", ctx do
       Application.put_env(:tymeslot, :email_service_module, EmailService)
       Application.put_env(:swoosh, :shared_test_process, self())
 
@@ -267,8 +267,9 @@ defmodule TymeslotWeb.BookingApi.IdempotencyAndStatusTest do
 
       assert attendee_email.from == {"Brand ACME Bookings", "bookings@acme.brand.test"}
 
-      assert attendee_email.html_body =~
-               "https://acme.brand.test/riley/meeting/#{meeting.uid}/cancel"
+      # The booker's change links go to the brand's agent, not the brand's host.
+      assert attendee_email.html_body =~ "https://agent.acme.example/manage?capability="
+      refute attendee_email.html_body =~ meeting.uid
     end
 
     test "is not reachable on the brand's own host", ctx do

@@ -34,7 +34,10 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequest do
     |> render_current()
   end
 
-  defp render_current(%Meeting{reschedule_url: url} = meeting) when is_binary(url) do
+  # `reschedule_url` is nil for a booking made through the booking API with
+  # no manage URL for it (`MeetingLinks.for_booker/2`): the mail still tells
+  # the booker, without a link, and they can reply to the host.
+  defp render_current(%Meeting{} = meeting) do
     locale = RecipientLocale.attendee_locale(meeting)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -122,12 +125,15 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequest do
 
     #{dgettext("emails_booking_requests", "I apologise for any inconvenience this may cause. Your current appointment has been cancelled, and I'd like to help you reschedule at your earliest convenience.")}
 
-    #{dgettext("emails_booking_requests", "Choose a New Time:")}
-    #{meeting.reschedule_url}
-
+    #{choose_line(meeting.reschedule_url)}
     #{dgettext("emails_booking_requests", "Once you select a new slot, you'll receive a confirmation email with the updated details. If you have any questions or need to discuss alternative options, please don't hesitate to reach out.")}
 
     #{dgettext("emails_booking_requests", "Thank you for your understanding and flexibility.")}
     """
   end
+
+  defp choose_line(url) when is_binary(url),
+    do: dgettext("emails_booking_requests", "Choose a New Time:") <> "\n" <> url <> "\n"
+
+  defp choose_line(_no_link), do: ""
 end

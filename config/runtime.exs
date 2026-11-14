@@ -290,7 +290,8 @@ if config_env() == :prod do
   # Where the booker of an unbranded booking made through the API is sent to
   # cancel or move it: the agent that made it (docs/BOOKING_API.md, "The
   # booker's links"). A brand names its own in the brands file. Unset, those
-  # bookers keep the booking page's links. An invalid URL stops the boot.
+  # bookers get no change links (never the booking page's) and each such mail
+  # logs an error saying what to set. An invalid URL stops the boot.
   booking_api_manage_url =
     case System.get_env("SYNANTESIS_BOOKING_API_MANAGE_URL") do
       value when value in [nil, ""] ->

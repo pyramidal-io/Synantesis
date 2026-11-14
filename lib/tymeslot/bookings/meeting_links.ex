@@ -116,11 +116,12 @@ defmodule Tymeslot.Bookings.MeetingLinks do
   @doc """
   The links to show `meeting`'s booker, in the mail sent to them.
 
-  For a booking made through the REST booking API with a manage URL for it,
-  the reschedule and cancel links go to the agent that made it
-  (`Tymeslot.BookingApi.BookerLinks`); any other booking's are
-  `for_meeting/2`'s. `organizer_profile` as for `for_meeting/2`; omitted, it
-  is read.
+  For a booking made through the REST booking API, the reschedule and
+  cancel links go to the agent that made it
+  (`Tymeslot.BookingApi.BookerLinks`), or are nil when there is no manage
+  URL for it: such a booking never sends its booker to the booking page.
+  Any other booking's are `for_meeting/2`'s. `organizer_profile` as for
+  `for_meeting/2`; omitted, it is read.
   """
   @spec for_booker(map(), map() | nil | :read) :: links()
   def for_booker(meeting, organizer_profile \\ :read) do
@@ -133,6 +134,7 @@ defmodule Tymeslot.Bookings.MeetingLinks do
     case BookerLinks.for_meeting(meeting) do
       {:ok, agent_links} -> Map.merge(links, agent_links)
       :none -> links
+      {:error, :no_manage_url} -> %{links | reschedule_url: nil, cancel_url: nil}
     end
   end
 

@@ -22,8 +22,8 @@ defmodule Tymeslot.Brands.Brand do
   `manage_url` (an `https` URL) is optional too: the agent that books for
   the brand through the REST booking API. The booker of a booking that
   agent made is sent there to cancel or move it
-  (`Tymeslot.BookingApi.BookerLinks`). Without one, those bookers keep the
-  booking page's links.
+  (`Tymeslot.BookingApi.BookerLinks`). Without one, those bookers get no
+  change links, never the booking page's.
   """
 
   @enforce_keys [:key, :name, :host, :booking_page_id, :from_name, :from_email]
