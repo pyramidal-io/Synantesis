@@ -3,8 +3,9 @@ defmodule TymeslotWeb.BookingApi.BookerLinksTest do
   The booker's links for a booking made through the REST booking API
   (docs/BOOKING_API.md, "The booker's links"): every lifecycle mail sends
   the booker to the agent that made the booking, with a capability that is
-  not the meeting's uid; the organiser and a booking made on the booking
-  page keep the booking page's links; and the agent resolves the capability
+  not the meeting's uid, or no change links when there is no manage URL
+  for it; the organiser and a booking made on the booking page keep the
+  booking page's links; and the agent resolves the capability
   with its own credential, which no other credential can.
 
   Synchronous: brands, the API's switch and its manage URL are application
@@ -15,6 +16,7 @@ defmodule TymeslotWeb.BookingApi.BookerLinksTest do
 
   @moduletag :bookings
 
+  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.BrandTestHelpers
   import Tymeslot.Factory
@@ -23,6 +25,7 @@ defmodule TymeslotWeb.BookingApi.BookerLinksTest do
   alias Ecto.Changeset
   alias Tymeslot.BookingApi
   alias Tymeslot.BookingApi.BookerCapability
+  alias Tymeslot.BookingApi.BookerLinks
   alias Tymeslot.BookingApi.RequestSchema
   alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Emails.AppointmentBuilder
@@ -129,16 +132,45 @@ defmodule TymeslotWeb.BookingApi.BookerLinksTest do
       assert organizer.cancel_url =~ meeting.uid
     end
 
-    test "keeps the booking page's links without a manage URL or with the API off", ctx do
+    test "without a manage URL, fails closed: no change links, and the operator is told",
+         ctx do
       meeting = ctx |> book() |> meeting_of()
-      web = MeetingLinks.for_meeting(meeting)
-
       default_manage_url(nil)
-      assert MeetingLinks.for_booker(meeting) == web
 
-      default_manage_url(@default)
+      log =
+        capture_log(fn ->
+          details = AppointmentBuilder.from_meeting(meeting)
+          assert details.cancel_url == nil
+          assert details.reschedule_url == nil
+
+          # The organiser keeps theirs.
+          organizer = AppointmentBuilder.organizer_copy(details, meeting)
+          assert organizer.cancel_url =~ "/riley/meeting/#{meeting.uid}/cancel"
+
+          reminder = AppointmentBuilder.from_meeting(meeting, %{value: 30, unit: "minutes"})
+          email = AppointmentReminder.render(:attendee, meeting.attendee_email, reminder)
+          refute email.html_body =~ meeting.uid
+          refute email.text_body =~ meeting.uid
+          refute email.text_body =~ "/meeting/"
+
+          # The host's "choose a new time" mail still goes, without a link.
+          requested = %{meeting | reschedule_requested_at: DateTime.utc_now(:second)}
+          request = RescheduleRequest.render(requested)
+          refute request.html_body =~ meeting.uid
+          refute request.text_body =~ meeting.uid
+        end)
+
+      assert log =~ "Booking API booking has no manage URL"
+      assert log =~ "Set SYNANTESIS_BOOKING_API_MANAGE_URL"
+      assert BookerLinks.missing_manage_url(ctx.page.id) =~ "SYNANTESIS_BOOKING_API_MANAGE_URL"
+    end
+
+    test "turning the API off does not send the booker to the booking page", ctx do
+      meeting = ctx |> book() |> meeting_of()
       api_switch(false)
-      assert MeetingLinks.for_booker(meeting) == web
+
+      assert MeetingLinks.for_booker(meeting).cancel_url =~ @default <> "?capability="
+      assert BookerLinks.missing_manage_url(ctx.page.id) == nil
     end
   end
 
@@ -185,15 +217,22 @@ defmodule TymeslotWeb.BookingApi.BookerLinksTest do
       assert organizer.cancel_url == "https://acme.brand.test/riley/meeting/#{meeting.uid}/cancel"
     end
 
-    test "a brand without a manage URL keeps the booking page's links", ctx do
+    test "a brand without a manage URL fails closed, never using the default", ctx do
       brand = brand("acme", ctx.page.id)
       configure_brands([brand])
       verify(brand)
 
       meeting = ctx |> book() |> meeting_of()
-      details = AppointmentBuilder.from_meeting(meeting)
 
-      assert details.cancel_url == "https://acme.brand.test/riley/meeting/#{meeting.uid}/cancel"
+      log =
+        capture_log(fn ->
+          details = AppointmentBuilder.from_meeting(meeting)
+          assert details.cancel_url == nil
+          assert details.reschedule_url == nil
+        end)
+
+      assert log =~ ~s(Set manage_url for brand "acme" in SYNANTESIS_BRANDS_FILE)
+      assert BookerLinks.missing_manage_url(ctx.page.id) =~ ~s(brand "acme")
     end
   end
 

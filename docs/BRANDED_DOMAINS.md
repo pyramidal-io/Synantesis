@@ -115,7 +115,8 @@ Write the brands to a JSON file and point `SYNANTESIS_BRANDS_FILE` at it.
   `manage_url` a query naming the brand, such as `?brand=acme`: a capability
   resolves only with the credential that made the booking, so the agent must
   know which brand's credential to use. Without `manage_url`, those
-  bookers keep the brand host's links. The instance's
+  bookers get no change links at all, never the brand host's, and each such
+  mail logs an error naming the brand. The instance's
   `SYNANTESIS_BOOKING_API_MANAGE_URL` is for unbranded bookings only and is
   never used for a brand's.
 

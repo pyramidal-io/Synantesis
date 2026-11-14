@@ -28,7 +28,7 @@ defmodule Tymeslot.Brands.Config do
   that books for the brand through the REST booking API, where the booker
   of a booking it made is sent to cancel or move it; it is checked by
   `Tymeslot.BookingApi.ManageUrl.parse/2` and defaults to nil, which leaves
-  those bookers the booking page's links. Keys, hostnames and pages are
+  those bookers with no change links. Keys, hostnames and pages are
   each unique across brands: a page reached through two brands could not
   say whose booking it took. No hostname may be the canonical host
   (`PHX_HOST`), which keeps the dashboard, sign-in and OAuth callbacks.

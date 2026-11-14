@@ -149,12 +149,16 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestTest do
                "/meeting/#{meeting.uid}/reschedule"
     end
 
-    test "raises FunctionClauseError when there is no reschedule link at all" do
+    test "still tells the booker when there is no reschedule link at all" do
+      # A booking made through the booking API with no manage URL for it has
+      # none (`Tymeslot.BookingApi.BookerLinks`); they can reply to the host.
       meeting = insert(:meeting, capacity: 3, reschedule_url: nil)
 
-      assert_raise FunctionClauseError, fn ->
-        RescheduleRequest.render(meeting)
-      end
+      email = RescheduleRequest.render(meeting)
+
+      refute email.text_body =~ "Choose a New Time:"
+      refute email.html_body =~ meeting.uid
+      refute email.text_body =~ meeting.uid
     end
   end
 
