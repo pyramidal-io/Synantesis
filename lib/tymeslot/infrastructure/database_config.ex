@@ -12,6 +12,7 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
   - `"cloudron"` — reads the `CLOUDRON_POSTGRESQL_*` variables the platform injects.
   - `"docker"` — reads the discrete `DATABASE_*` / `POSTGRES_*` variables. This is
     also the fallback for every other deployment target (Railway, bare release).
+    Set `DATABASE_IPV6=true` to use IPv6 for the Postgrex connection.
 
   ## Precedence
 
@@ -63,11 +64,14 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
       username: Map.get(env, "POSTGRES_USER", "tymeslot"),
       password: password!(env, url),
       pool_size: parse_int!(env, "DATABASE_POOL_SIZE", @default_pool_size, 1)
-    ] ++ url_opts(url) ++ ssl_opts(env, url) ++ tuning_opts()
+    ] ++ url_opts(url) ++ ssl_opts(env, url) ++ socket_opts(env) ++ tuning_opts()
   end
 
   defp url_opts(nil), do: []
   defp url_opts(url), do: [url: url]
+
+  defp socket_opts(%{"DATABASE_IPV6" => "true"}), do: [socket_options: [:inet6]]
+  defp socket_opts(_env), do: []
 
   # Postgrex treats `ssl: true` as "secure defaults" (peer verification plus
   # hostname checking) and merges a keyword list on top of those same defaults,
