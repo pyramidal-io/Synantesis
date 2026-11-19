@@ -16,6 +16,26 @@ defmodule Tymeslot.Infrastructure.DatabaseConfigTest do
       assert config[:pool_size] == 60
       refute Keyword.has_key?(config, :url)
       refute Keyword.has_key?(config, :ssl)
+      refute Keyword.has_key?(config, :socket_options)
+    end
+
+    test "uses IPv6 sockets with explicit opt-in" do
+      env = %{
+        "DATABASE_HOST" => "db.internal",
+        "DATABASE_IPV6" => "true",
+        "POSTGRES_PASSWORD" => "secret"
+      }
+
+      config = DatabaseConfig.build("docker", env)
+
+      assert config[:hostname] == "db.internal"
+      assert config[:socket_options] == [:inet6]
+    end
+
+    test "keeps the default socket options when IPv6 is disabled" do
+      env = %{"DATABASE_IPV6" => "false", "POSTGRES_PASSWORD" => "secret"}
+
+      refute Keyword.has_key?(DatabaseConfig.build("docker", env), :socket_options)
     end
 
     test "reads the discrete external-database variables" do

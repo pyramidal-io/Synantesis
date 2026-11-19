@@ -464,6 +464,8 @@ DATABASE_SSL=true
 
 `DATABASE_URL` wins where the two overlap, so there is no need to set both.
 
+Set `DATABASE_IPV6=true` if the PostgreSQL hostname resolves to an IPv6 address only. Leave it unset to use the default Postgrex socket options.
+
 **Important**: When using an external database:
 - The database and user must already exist; Tymeslot creates neither.
 - The database must accept connections from your container's network, and firewall rules must allow it.
@@ -559,6 +561,7 @@ PORT=4000                    # HTTP port (default: 4000)
 DATABASE_URL=                # Full connection string (default: unset; wins over the variables below)
 DATABASE_HOST=localhost      # Database host (default: localhost)
 DATABASE_PORT=5432          # Database port (default: 5432)
+DATABASE_IPV6=false         # Set true to use IPv6 sockets for PostgreSQL
 DATABASE_SSL=                # TLS: true / verify-full / verify-none / false (default: unset, no TLS)
 DATABASE_SSL_CACERT_FILE=    # CA bundle for certificate verification (default: system trust store)
 DATABASE_POOL_SIZE=10        # DB pool size (default: 10)
